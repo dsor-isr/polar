@@ -1,0 +1,118 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap');
+
+:root { font-family: Inter, system-ui, sans-serif; color: #e6ecee; background: #11191d; font-synthesis: none; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+button { font: inherit; }
+button:focus-visible, .map:focus-visible { outline: 2px solid #a5e2c6; outline-offset: -3px; }
+.app-shell { height: 100dvh; min-height: 420px; display: flex; flex-direction: column; }
+.app-header { height: 66px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 25px; border-bottom: 1px solid #334047; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark { color: #a8dfc6; border: 1px solid #688d7d; width: 28px; height: 30px; display: grid; place-items: center; font-weight: 500; font-size: 21px; border-radius: 7px 7px 2px 2px; }
+h1 { margin: 0; font-size: 23px; font-weight: 600; letter-spacing: -1px; }
+.brand-divider { height: 20px; width: 1px; background: #39464a; margin: 0 5px 0 9px; }
+.app-description, .eyebrow { font: 10px 'IBM Plex Mono', monospace; letter-spacing: 1.2px; color: #9aabb2; }
+.workspace-label { font-size: 12px; color: #bbc8cd; display: flex; gap: 8px; align-items: center; }
+.connection-controls { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; font-size: 11px; }
+.connection-controls label { display: flex; align-items: center; gap: 7px; color: #bbc8cd; }
+.connection-controls input { background: #19292f; color: #e6ecee; border: 1px solid #52666f; border-radius: 4px; padding: 6px; font: inherit; }
+.connection-controls form { display: flex; gap: 6px; }
+.connection-controls input { width: 225px; min-width: 0; }
+.connection-status { color: #b3e5cd; }
+.connection-warning { max-width: 420px; color: #f1c979; font-size: 10px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.app-header { height: auto; min-height: 66px; gap: 12px; padding-top: 10px; padding-bottom: 10px; flex-wrap: wrap; }
+.status-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #a5d8bf; flex-shrink: 0; }
+.map-workspace { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #202f39; }
+.map { width: 100%; height: 100%; cursor: grab; }
+.map:active { cursor: grabbing; }
+.coordinate-grid { position: absolute; inset: 0; pointer-events: none; }
+.grid-line { stroke: #e4f5f5; stroke-opacity: .22; stroke-width: 1; stroke-dasharray: 3 5; }
+.grid-tick { stroke: #e4f5f5; stroke-opacity: .75; stroke-width: 1; }
+.coordinate-grid text { fill: #f1f5f4; font: 10px 'IBM Plex Mono', monospace; paint-order: stroke; stroke: #101e24; stroke-width: 3px; stroke-linejoin: round; }
+.ol-scale-line { left: 26px; bottom: 53px; background: #111c24de; padding: 5px 8px; border-radius: 3px; }
+.ol-scale-line-inner { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: #e6ecee; border-color: #b5c5ca; }
+.map .ol-attribution { right: 0; bottom: 29px; max-width: calc(100% - 24px); background: #111c24e8; border-radius: 0; padding: 3px 8px; }
+.ol-attribution ul { font-size: 9px; color: #d2dcdf; text-shadow: none; }
+.ol-attribution a { color: #d2dcdf; }
+.coordinate-bar { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; padding: 15px 25px; min-height: 77px; border-top: 1px solid #334047; }
+.coordinate-source { color: #acbbc1; display: flex; align-items: center; gap: 8px; font-size: 11px; min-width: 83px; }
+.coordinate-group { display: flex; flex-direction: column; gap: 7px; }
+output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.coordinate-separator { color: #6d818b; margin: 0 10px; }
+.utm-zone { color: #b3e5cd; margin-right: 7px; }
+.unit { color: #9aabb2; }
+.interaction-hint { margin-left: auto; font-size: 10px; color: #8c9fa8; }
+.interaction-hint span { margin: 0 6px; }
+.imagery-error { position: absolute; left: 50%; top: 45px; transform: translateX(-50%); max-width: 360px; padding: 12px 15px; background: #292719f5; border: 1px solid #b29a60; border-radius: 5px; font-size: 12px; line-height: 1.5; }
+.imagery-error button { margin-left: 10px; color: #ffdf9d; background: none; border: none; text-decoration: underline; cursor: pointer; }
+.workspace-main { position: relative; display: flex; flex: 1; min-height: 0; }
+.panel-toggle { padding: 7px 10px; border: 1px solid #52666f; border-radius: 4px; background: #19292f; color: #e6ecee; font-size: 12px; cursor: pointer; }
+.panel-toggle:hover, .panel-toggle[aria-expanded="true"] { background: #2b4147; border-color: #a5e2c6; }
+.map-workspace { min-width: 0; }
+.source-badge { font: 9px 'IBM Plex Mono', monospace; letter-spacing: .8px; color: #f1d393; border: 1px solid #796745; background: #302a1e; padding: 5px 7px; border-radius: 3px; white-space: nowrap; }
+.vehicle-panel { width: 280px; flex-shrink: 0; padding: 22px 18px; border-right: 1px solid #334047; overflow-y: auto; background: #152026; }
+.vehicle-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vehicle-panel h2 { font-size: 15px; font-weight: 500; margin: 0; }
+.vehicle-panel h2 span { color: #8a9fa8; margin-left: 6px; font-size: 12px; }
+.vehicle-description { font-size: 10px; color: #99aab2; margin: 12px 0 20px; }
+.vehicle-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 7px; }
+.vehicle-list button { width: 100%; display: flex; align-items: center; gap: 9px; border: 1px solid #34464f; border-radius: 4px; padding: 12px 10px; background: #19292f; color: #e6ecee; font-size: 12px; text-align: left; cursor: pointer; }
+.vehicle-list button:hover { background: #23383f; }
+.vehicle-list button[aria-pressed="true"] { border-color: #a5e2c6; background: #243c3e; }
+.vehicle-color { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.vehicle-freshness { margin-left: auto; color: #bacbd1; font-size: 10px; }
+.vehicle-name { min-width: 0; overflow-wrap: anywhere; }
+.vehicle-marker.is-stale .vehicle-symbol { opacity: .6; border-style: dashed; }
+.vehicle-marker.is-stale .vehicle-marker-label { border: 1px dashed #f1c979; }
+.vehicle-empty { color: #9aabb2; font-size: 12px; line-height: 1.7; margin: 24px 0 0; }
+.vehicle-telemetry { position: absolute; top: 44px; right: 80px; z-index: 2; display: flex; flex-direction: column; width: 330px; height: 490px; max-width: 100%; max-height: calc(100% - 24px); padding: 14px 18px 18px; border: 1px solid #647c84; border-radius: 5px; background: #152026f5; box-shadow: 0 6px 24px #0006; }
+.telemetry-header, .vehicle-telemetry > h2 { flex-shrink: 0; }
+.telemetry-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 8px; }
+.telemetry-content:focus-visible { outline: 1px solid #a5e2c6; outline-offset: -1px; }
+.telemetry-resize-handle { position: absolute; bottom: 0; left: 0; width: 100%; height: 14px; padding: 0; border: 0; border-radius: 0 0 5px 5px; background: #1b2d34; cursor: ns-resize; touch-action: none; }
+.telemetry-resize-handle::after { content: ''; display: block; width: 40px; height: 3px; margin: auto; border-radius: 2px; background: #8199a3; }
+.telemetry-resize-handle:hover { background: #34464f; }
+.telemetry-group + .telemetry-group { border-top: 1px solid #34464f; margin-top: 20px; padding-top: 16px; }
+.telemetry-group h3 { margin: 0 0 12px; color: #b2c7d0; font-size: 11px; font-weight: 500; }
+.telemetry-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.telemetry-header button { width: 30px; height: 30px; border: 0; background: transparent; color: #c9d6dc; cursor: pointer; font-size: 23px; border-radius: 3px; }
+.telemetry-header button:hover { background: #34464f; }
+.telemetry-header .telemetry-pin { display: grid; place-items: center; flex-shrink: 0; }
+.telemetry-pin[aria-pressed="true"] { color: #a5e2c6; background: #2b4147; }
+.telemetry-header .telemetry-drag-handle { display: flex; align-items: center; gap: 8px; flex: 1; width: auto; text-align: left; cursor: grab; touch-action: none; user-select: none; font-size: 18px; }
+.telemetry-header .telemetry-drag-handle:active { cursor: grabbing; }
+.vehicle-telemetry h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 500; margin: 8px 0 18px; }
+.vehicle-telemetry h2 .source-badge { margin-left: auto; font-size: 8px; padding: 4px; }
+.vehicle-telemetry dl { margin: 0; }
+.vehicle-telemetry dl > div { display: flex; justify-content: space-between; gap: 12px; margin-top: 13px; }
+.vehicle-telemetry dt { min-width: 0; font-size: 11px; color: #9aabb2; }
+.vehicle-telemetry dd { min-width: 0; max-width: 60%; margin: 0; text-align: right; overflow-wrap: anywhere; font: 11px 'IBM Plex Mono', monospace; }
+.vehicle-marker { position: relative; display: grid; place-items: center; background: none; border: none; padding: 0; width: 44px; height: 44px; cursor: pointer; }
+.vehicle-symbol { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid currentColor; border-radius: 50%; background: #13242cdb; box-shadow: 0 2px 9px #0008; }
+.vehicle-marker:hover .vehicle-symbol, .vehicle-marker.is-selected .vehicle-symbol { box-shadow: 0 0 0 4px #ffffff4a, 0 2px 9px #0008; border-width: 2px; }
+.vehicle-marker-label { position: absolute; top: 49px; white-space: nowrap; padding: 4px 7px; border-radius: 3px; background: #13242ce8; font: 10px 'IBM Plex Mono', monospace; }
+.vehicle-marker.is-selected .vehicle-marker-label { outline: 1px solid currentColor; }
+@media (max-width: 1100px) { .interaction-hint { display: none; } }
+@media (max-width: 700px) {
+  .workspace-main { flex-direction: column; }
+  .map-workspace { order: -1; }
+  .vehicle-panel { width: 100%; max-height: 300px; padding: 14px 15px; border-right: 0; border-top: 1px solid #334047; }
+  .vehicle-description { margin: 8px 0 12px; }
+  .vehicle-list { flex-direction: row; gap: 5px; }
+  .vehicle-list li { flex: 1; min-width: 0; }
+  .vehicle-list button { padding: 9px 6px; gap: 5px; font-size: 10px; }
+  .vehicle-empty { margin: 12px 0 0; font-size: 11px; }
+  .vehicle-telemetry { padding: 10px 15px 14px; }
+  .vehicle-telemetry h2 { font-size: 15px; margin: 6px 0 10px; }
+}
+@media (max-width: 700px) { .app-header { height: 56px; padding: 0 15px; } .app-description, .brand-divider { display: none; } .coordinate-bar { gap: 15px; padding: 12px 15px; } .coordinate-source { display: none; } output { font-size: 11px; } }
+@media (max-width: 460px) { .coordinate-bar { flex-direction: column; align-items: flex-start; gap: 12px; } .coordinate-group { gap: 4px; } .coordinate-grid text { font-size: 9px; } }
+@media (max-width: 700px) {
+  .app-header { height: auto; min-height: 56px; }
+  .connection-controls { margin-left: auto; }
+  .connection-controls form { width: 100%; }
+  .connection-controls input { flex: 1; }
+  .vehicle-list button { flex-wrap: wrap; }
+  .vehicle-freshness { flex-basis: 100%; margin-left: 12px; font-size: 8px; }
+}
