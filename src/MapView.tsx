@@ -77,7 +77,7 @@ export function MapView() {
   const targetRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<Map | null>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
-  const [isVehiclePanelOpen, setIsVehiclePanelOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [telemetryWindows, setTelemetryWindows] = useState<TelemetryWindow[]>([]);
   const [position, setPosition] = useState(INITIAL_CENTER);
   const [positionSource, setPositionSource] = useState('Map center');
@@ -151,10 +151,6 @@ export function MapView() {
     };
   }, []);
 
-  useEffect(() => {
-    map?.updateSize();
-  }, [map, isVehiclePanelOpen]);
-
   const selectVehicle = (id: string) => {
     setSelectedVehicleId(id);
     setTelemetryWindows((current) => {
@@ -187,15 +183,13 @@ export function MapView() {
     <main className="app-shell">
       <header className="app-header">
         <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><h1>apollo</h1><span className="brand-divider" /><span className="app-description">GROUND CONTROL</span></div>
-        <div className="workspace-label">
-          <button type="button" className="panel-toggle" aria-label={isVehiclePanelOpen ? 'Hide vehicles panel' : 'Show vehicles panel'} aria-expanded={isVehiclePanelOpen} aria-controls="vehicle-panel" onClick={() => setIsVehiclePanelOpen(!isVehiclePanelOpen)}>Vehicles</button>
-        </div>
         <RosConnectionControls initialUrl={DEFAULT_ROSBRIDGE_URL} status={ros.status} warning={ros.warning}
           onConnect={(url) => { setSelectedVehicleId(null); setTelemetryWindows([]); setRosbridgeUrl(url); setConnectionAttempt((attempt) => attempt + 1); }} />
       </header>
 
       <div className="workspace-main">
-      {isVehiclePanelOpen && <VehicleListPanel vehicles={vehicles} selectedId={selectedVehicleId} onSelect={selectVehicleFromList} connected={ros.status === 'connected'} now={ros.now} />}
+      <VehicleListPanel open={isSidebarOpen} vehicles={vehicles} selectedId={selectedVehicleId} onSelect={selectVehicleFromList} connected={ros.status === 'connected'} now={ros.now} />
+      <button type="button" className={`sidebar-handle${isSidebarOpen ? ' is-open' : ''}`} aria-label={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'} title={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'} aria-expanded={isSidebarOpen} aria-controls="workspace-sidebar" onClick={() => setIsSidebarOpen(!isSidebarOpen)}><span aria-hidden="true">{isSidebarOpen ? '«' : '»'}</span></button>
       <section className="map-workspace" aria-label="Satellite map workspace">
         <div ref={targetRef} className="map" tabIndex={0} role="region" onContextMenu={(event) => event.preventDefault()} aria-label="Interactive satellite map. Drag with the left or middle mouse button to pan. Scroll to zoom. Arrow keys pan; plus and minus zoom." />
         <CoordinateGrid grid={grid} />

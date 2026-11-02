@@ -12,7 +12,6 @@ button:focus-visible, .map:focus-visible { outline: 2px solid #a5e2c6; outline-o
 h1 { margin: 0; font-size: 23px; font-weight: 600; letter-spacing: -1px; }
 .brand-divider { height: 20px; width: 1px; background: #39464a; margin: 0 5px 0 9px; }
 .app-description, .eyebrow { font: 10px 'IBM Plex Mono', monospace; letter-spacing: 1.2px; color: #9aabb2; }
-.workspace-label { font-size: 12px; color: #bbc8cd; display: flex; gap: 8px; align-items: center; }
 .connection-controls { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; font-size: 11px; }
 .connection-controls label { display: flex; align-items: center; gap: 7px; color: #bbc8cd; }
 .connection-controls input { background: #19292f; color: #e6ecee; border: 1px solid #52666f; border-radius: 4px; padding: 6px; font: inherit; }
@@ -46,16 +45,20 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .interaction-hint span { margin: 0 6px; }
 .imagery-error { position: absolute; left: 50%; top: 45px; transform: translateX(-50%); max-width: 360px; padding: 12px 15px; background: #292719f5; border: 1px solid #b29a60; border-radius: 5px; font-size: 12px; line-height: 1.5; }
 .imagery-error button { margin-left: 10px; color: #ffdf9d; background: none; border: none; text-decoration: underline; cursor: pointer; }
-.workspace-main { position: relative; display: flex; flex: 1; min-height: 0; }
+.workspace-main { --sidebar-width: min(280px, calc(100% - 32px)); position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; }
 .panel-toggle { padding: 7px 10px; border: 1px solid #52666f; border-radius: 4px; background: #19292f; color: #e6ecee; font-size: 12px; cursor: pointer; }
 .panel-toggle:hover, .panel-toggle[aria-expanded="true"] { background: #2b4147; border-color: #a5e2c6; }
-.map-workspace { min-width: 0; }
+.map-workspace { min-width: 0; isolation: isolate; }
 .source-badge { font: 9px 'IBM Plex Mono', monospace; letter-spacing: .8px; color: #f1d393; border: 1px solid #796745; background: #302a1e; padding: 5px 7px; border-radius: 3px; white-space: nowrap; }
-.vehicle-panel { width: 280px; flex-shrink: 0; padding: 22px 18px; border-right: 1px solid #334047; overflow-y: auto; background: #152026; }
-.vehicle-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vehicle-panel { position: absolute; inset: 0 auto 0 0; z-index: 10; width: var(--sidebar-width); padding: 22px 18px; border-right: 1px solid #334047; overflow-y: auto; background: #152026; transform: translateX(-100%); visibility: hidden; pointer-events: none; transition: transform 180ms ease, visibility 0s 180ms; }
+.vehicle-panel.is-open { transform: translateX(0); visibility: visible; pointer-events: auto; transition-delay: 0s; }
+.sidebar-handle { position: absolute; z-index: 11; left: 0; top: 50%; transform: translateY(-50%); width: 32px; height: 64px; border: 1px solid #52666f; border-left: 0; border-radius: 0 7px 7px 0; padding: 0; background: #152026; color: #c7ded9; font-size: 25px; cursor: pointer; transition: left 180ms ease; box-shadow: 3px 2px 8px #0003; }
+.sidebar-handle.is-open { left: var(--sidebar-width); }
+.sidebar-handle:hover { background: #2b4147; color: #e3f7ee; }
+@media (prefers-reduced-motion: reduce) { .vehicle-panel, .sidebar-handle { transition: none; } }
+.vehicle-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 20px; }
 .vehicle-panel h2 { font-size: 15px; font-weight: 500; margin: 0; }
 .vehicle-panel h2 span { color: #8a9fa8; margin-left: 6px; font-size: 12px; }
-.vehicle-description { font-size: 10px; color: #99aab2; margin: 12px 0 20px; }
 .vehicle-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 7px; }
 .vehicle-list button { width: 100%; display: flex; align-items: center; gap: 9px; border: 1px solid #34464f; border-radius: 4px; padding: 12px 10px; background: #19292f; color: #e6ecee; font-size: 12px; text-align: left; cursor: pointer; }
 .vehicle-list button:hover { background: #23383f; }
@@ -95,12 +98,8 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .vehicle-marker.is-selected .vehicle-marker-label { outline: 1px solid currentColor; }
 @media (max-width: 1100px) { .interaction-hint { display: none; } }
 @media (max-width: 700px) {
-  .workspace-main { flex-direction: column; }
-  .map-workspace { order: -1; }
-  .vehicle-panel { width: 100%; max-height: 300px; padding: 14px 15px; border-right: 0; border-top: 1px solid #334047; }
-  .vehicle-description { margin: 8px 0 12px; }
-  .vehicle-list { flex-direction: row; gap: 5px; }
-  .vehicle-list li { flex: 1; min-width: 0; }
+  .vehicle-panel { padding: 14px 15px; }
+  .vehicle-list { gap: 5px; }
   .vehicle-list button { padding: 9px 6px; gap: 5px; font-size: 10px; }
   .vehicle-empty { margin: 12px 0 0; font-size: 11px; }
   .vehicle-telemetry { padding: 10px 15px 14px; }
@@ -113,6 +112,5 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
   .connection-controls { margin-left: auto; }
   .connection-controls form { width: 100%; }
   .connection-controls input { flex: 1; }
-  .vehicle-list button { flex-wrap: wrap; }
-  .vehicle-freshness { flex-basis: 100%; margin-left: 12px; font-size: 8px; }
+  .vehicle-freshness { font-size: 10px; }
 }

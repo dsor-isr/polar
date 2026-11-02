@@ -2,6 +2,7 @@ import type { Vehicle } from './vehicles';
 import { vehicleStatus } from './vehicles';
 
 type Props = {
+  open: boolean;
   vehicles: Vehicle[];
   selectedId: string | null;
   onSelect: (id: string) => void;
@@ -9,11 +10,10 @@ type Props = {
   now: number;
 };
 
-export function VehicleListPanel({ vehicles, selectedId, onSelect, connected, now }: Props) {
+export function VehicleListPanel({ open, vehicles, selectedId, onSelect, connected, now }: Props) {
   return (
-    <aside id="vehicle-panel" className="vehicle-panel" aria-label="ROS vehicles">
-      <div className="vehicle-panel-header"><h2>Vehicles <span>{vehicles.length}</span></h2><span className="source-badge">ROS</span></div>
-      <p className="vehicle-description">Automatic navigation topic discovery</p>
+    <aside id="workspace-sidebar" className={`vehicle-panel${open ? ' is-open' : ''}`} aria-label="ROS vehicles" aria-hidden={!open} inert={!open}>
+      <div className="vehicle-panel-header"><h2>Vehicles <span>{vehicles.length}</span></h2></div>
       <ul className="vehicle-list">
         {vehicles.map((vehicle) => (
           <li key={vehicle.id}>
@@ -25,7 +25,7 @@ export function VehicleListPanel({ vehicles, selectedId, onSelect, connected, no
           </li>
         ))}
       </ul>
-      <p className="vehicle-empty">{vehicles.length === 0 ? 'Waiting for vehicle navigation topics.' : 'Select a vehicle to view its telemetry.'}</p>
+      {vehicles.length === 0 && <p className="vehicle-empty">Waiting for vehicle navigation topics.</p>}
     </aside>
   );
 }

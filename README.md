@@ -11,7 +11,7 @@ npm run dev
 
 Open the local URL printed by Vite. The initial view is Lisbon. Drag with the left or middle mouse button to pan; scroll to zoom. Keyboard users can focus the map and use arrow keys to pan and `+` / `-` to zoom.
 
-The vehicle list starts hidden. Use the header Vehicles button to show or hide the left sidebar. Clicking a map marker or vehicle name opens that vehicle's floating telemetry window, or brings its existing window to the front. Each vehicle has at most one window. Click empty map space to dismiss unpinned windows; use a window's pin button to keep it open. Pin several windows to compare vehicles, then drag their title bars to arrange them. Each has its own × close button. Map panning and wheel/keyboard zoom do not dismiss windows. On small screens the list stacks below the map; telemetry continues to float. Arrow markers point along the heading. Vehicles appear only when their navigation topics are discovered; there are no built-in samples or fallback vehicles.
+The left sidebar starts tucked away. Click the small **»** handle on the left edge to slide it over the map; **«** on its exposed edge tucks it away again. The handle stays available and supports keyboard activation. The sidebar currently contains vehicles and can hold additional tools later. Closing it reveals the map beneath; toggling it never changes the map size, view, or telemetry-window positions. The same overlay layout is used on small screens. Clicking a map marker or vehicle name opens that vehicle's floating telemetry window, or brings its existing window to the front. Each vehicle has at most one window. Click empty map space to dismiss unpinned windows; use a window's pin button to keep it open. Pin several windows to compare vehicles, then drag their title bars to arrange them. Each has its own × close button. Map panning and wheel/keyboard zoom do not dismiss windows. Arrow markers point along the heading. Vehicles appear only when their navigation topics are discovered; there are no built-in samples or fallback vehicles.
 
 ## Verify
 
@@ -29,7 +29,7 @@ Run one rosbridge instance with rosapi on the GCS computer, in the same reachabl
 
 1. Open Apollo. It connects automatically to rosbridge at the page hostname on port 9090.
 2. If needed, enter `ws://<gcs-host>:9090` in **Rosbridge URL** and press **Connect**. HTTPS deployments require a working `wss://` endpoint.
-3. Open **Vehicles**. Apollo calls `/rosapi/topics` every three seconds and subscribes to `/<vehicle_name><vehicle_id>/nav/filter/state` with type `farol2_interfaces/msg/NavigationState` (short type spelling is also recognized). For example, `/myellow0/nav/filter/state` appears as `myellow0`.
+3. Open the sidebar using **»** to view vehicles. Apollo calls `/rosapi/topics` every three seconds and subscribes to `/<vehicle_name><vehicle_id>/nav/filter/state` with type `farol2_interfaces/msg/NavigationState` (short type spelling is also recognized). For example, `/myellow0/nav/filter/state` appears as `myellow0`.
 4. Select a vehicle to inspect all navigation values. Selecting a ROS vehicle from the list centers the map on its latest position.
 
 Copy `.env.example` to `.env.local` and set `VITE_ROSBRIDGE_URL` to override the default endpoint. Restart Vite after changing environment files. These browser-visible settings must not contain secrets. Apollo always uses ROS; if no bridge or vehicle topics are available, the vehicle list remains empty and connection status is shown.

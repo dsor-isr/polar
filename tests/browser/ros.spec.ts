@@ -71,7 +71,7 @@ test('ROS discovers topics, updates telemetry and markers, marks stale, and reco
   });
   await page.goto('/');
   await expect(page.getByRole('status', { name: 'ROS connection status' })).toContainText('ROS connected');
-  await page.getByRole('button', { name: 'Show vehicles panel' }).click();
+  await page.getByRole('button', { name: 'Open sidebar' }).click();
   const list = page.getByRole('complementary', { name: 'ROS vehicles' });
   await expect(list.getByRole('button', { name: /myellow0/ })).toContainText('Waiting');
   await expect(list.getByRole('button')).toHaveCount(1);
@@ -150,7 +150,7 @@ test('startup connects to ROS automatically and never inserts sample vehicles', 
   await expect.poll(() => discoveryRequests).toBeGreaterThan(0);
   await expect(page.getByLabel('Data source', { exact: true })).toHaveCount(0);
   await expect(page.getByText('SIMULATED DATA', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Show vehicles panel' }).click();
+  await page.getByRole('button', { name: 'Open sidebar' }).click();
   const list = page.getByRole('complementary', { name: 'ROS vehicles' });
   await expect(list.getByRole('button')).toHaveCount(0);
   await expect(list).toContainText('Waiting for vehicle navigation topics.');
@@ -168,7 +168,7 @@ test('discovery failures are visible and can recover without reconnecting', asyn
   await expect(page.getByRole('alert')).toContainText('Topic discovery failed');
   fail = false;
   await expect(page.getByRole('alert')).toHaveCount(0, { timeout: 5000 });
-  await page.getByRole('button', { name: 'Show vehicles panel' }).click();
+  await page.getByRole('button', { name: 'Open sidebar' }).click();
   await expect(page.getByRole('button', { name: /myellow0 Waiting/ })).toBeVisible();
 });
 
@@ -186,7 +186,7 @@ test('a missing rosapi response times out and an endpoint override recovers on m
   await page.getByLabel('Rosbridge URL', { exact: true }).fill('ws://127.0.0.1:9091');
   await page.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Show vehicles panel' }).click();
+  await page.getByRole('button', { name: 'Open sidebar' }).click();
   await expect(page.getByRole('button', { name: /myellow0 Waiting/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: '/tmp/apollo-ros-mobile.png' });
