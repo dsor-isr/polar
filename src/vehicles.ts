@@ -1,4 +1,5 @@
 import type { NavigationState } from './navigation';
+import type { Trail } from './trails';
 
 export type Vehicle = {
   id: string;
@@ -7,6 +8,7 @@ export type Vehicle = {
   navigation: NavigationState | null;
   lastReceivedAtMs: number | null;
   isDiscovered: boolean;
+  trail: Trail;
 };
 
 export function vehicleStatus(vehicle: Vehicle, connected: boolean, now: number): string {

@@ -1,6 +1,7 @@
 import { toUtm } from '../../src/coordinates';
 import type { Vehicle } from '../../src/vehicles';
 import type { NavigationState } from '../../src/navigation';
+import { emptyTrail } from '../../src/trails';
 
 const sampleTimeMs = Date.now();
 
@@ -47,15 +48,15 @@ function createMockNavigation({ latitude, longitude, headingDeg, speedMps, depth
 // Fixed samples captured once at application startup; these are not a live feed.
 export const testVehicles: Vehicle[] = [
   {
-    id: 'medusa01', name: 'medusa01', color: '#a5e2c6', lastReceivedAtMs: sampleTimeMs, isDiscovered: true,
+    id: 'medusa01', name: 'medusa01', color: '#a5e2c6', lastReceivedAtMs: sampleTimeMs, isDiscovered: true, trail: emptyTrail(),
     navigation: createMockNavigation({ longitude: -9.17, latitude: 38.69, headingDeg: 65, speedMps: 1.4, depthM: 2, frameId: 'medusa01/navigation_ned' }),
   },
   {
-    id: 'medusa02', name: 'medusa02', color: '#8dc7ff', lastReceivedAtMs: sampleTimeMs, isDiscovered: true,
+    id: 'medusa02', name: 'medusa02', color: '#8dc7ff', lastReceivedAtMs: sampleTimeMs, isDiscovered: true, trail: emptyTrail(),
     navigation: createMockNavigation({ longitude: -9.135, latitude: 38.7, headingDeg: 135, speedMps: 0.9, depthM: 5, frameId: 'medusa02/navigation_ned' }),
   },
   {
-    id: 'medusa03', name: 'medusa03', color: '#f1c979', lastReceivedAtMs: sampleTimeMs, isDiscovered: true,
+    id: 'medusa03', name: 'medusa03', color: '#f1c979', lastReceivedAtMs: sampleTimeMs, isDiscovered: true, trail: emptyTrail(),
     navigation: createMockNavigation({ longitude: -9.10, latitude: 38.71, headingDeg: 270, speedMps: 1.8, depthM: 3, frameId: 'medusa03/navigation_ned' }),
   },
 ];

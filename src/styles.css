@@ -13,10 +13,6 @@ h1 { margin: 0; font-size: 23px; font-weight: 600; letter-spacing: -1px; }
 .brand-divider { height: 20px; width: 1px; background: #39464a; margin: 0 5px 0 9px; }
 .app-description, .eyebrow { font: 10px 'IBM Plex Mono', monospace; letter-spacing: 1.2px; color: #9aabb2; }
 .connection-controls { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; font-size: 11px; }
-.connection-controls label { display: flex; align-items: center; gap: 7px; color: #bbc8cd; }
-.connection-controls input { background: #19292f; color: #e6ecee; border: 1px solid #52666f; border-radius: 4px; padding: 6px; font: inherit; }
-.connection-controls form { display: flex; gap: 6px; }
-.connection-controls input { width: 225px; min-width: 0; }
 .connection-status { color: #b3e5cd; }
 .connection-warning { max-width: 420px; color: #f1c979; font-size: 10px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -60,12 +56,16 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .vehicle-panel h2 { font-size: 15px; font-weight: 500; margin: 0; }
 .vehicle-panel h2 span { color: #8a9fa8; margin-left: 6px; font-size: 12px; }
 .vehicle-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 7px; }
-.vehicle-list button { width: 100%; display: flex; align-items: center; gap: 9px; border: 1px solid #34464f; border-radius: 4px; padding: 12px 10px; background: #19292f; color: #e6ecee; font-size: 12px; text-align: left; cursor: pointer; }
-.vehicle-list button:hover { background: #23383f; }
-.vehicle-list button[aria-pressed="true"] { border-color: #a5e2c6; background: #243c3e; }
+.vehicle-list .vehicle-select { width: 100%; display: flex; align-items: center; gap: 9px; border: 1px solid #34464f; border-radius: 4px; padding: 12px 10px; background: #19292f; color: #e6ecee; font-size: 12px; text-align: left; cursor: pointer; }
+.vehicle-list .vehicle-select:hover { background: #23383f; }
+.vehicle-list .vehicle-select[aria-pressed="true"] { border-color: #a5e2c6; background: #243c3e; }
 .vehicle-color { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
 .vehicle-freshness { margin-left: auto; color: #bacbd1; font-size: 10px; }
 .vehicle-name { min-width: 0; overflow-wrap: anywhere; }
+.trail-controls { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 7px; padding: 7px 2px 9px; font-size: 10px; color: #a8bac2; }
+.trail-controls button { padding: 4px 5px; border: 1px solid #40545e; border-radius: 3px; background: #19292f; color: #d4e3e7; font-size: 10px; cursor: pointer; }
+.trail-controls button:hover { background: #2b4147; }
+.trail-controls button:disabled { opacity: .45; cursor: default; }
 .vehicle-marker.is-stale .vehicle-symbol { opacity: .6; border-style: dashed; }
 .vehicle-marker.is-stale .vehicle-marker-label { border: 1px dashed #f1c979; }
 .vehicle-empty { color: #9aabb2; font-size: 12px; line-height: 1.7; margin: 24px 0 0; }
@@ -100,7 +100,7 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 @media (max-width: 700px) {
   .vehicle-panel { padding: 14px 15px; }
   .vehicle-list { gap: 5px; }
-  .vehicle-list button { padding: 9px 6px; gap: 5px; font-size: 10px; }
+  .vehicle-list .vehicle-select { padding: 9px 6px; gap: 5px; font-size: 10px; }
   .vehicle-empty { margin: 12px 0 0; font-size: 11px; }
   .vehicle-telemetry { padding: 10px 15px 14px; }
   .vehicle-telemetry h2 { font-size: 15px; margin: 6px 0 10px; }
@@ -110,7 +110,43 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 @media (max-width: 700px) {
   .app-header { height: auto; min-height: 56px; }
   .connection-controls { margin-left: auto; }
-  .connection-controls form { width: 100%; }
-  .connection-controls input { flex: 1; }
   .vehicle-freshness { font-size: 10px; }
 }
+
+.vehicle-panel { display: flex; flex-direction: column; overflow: hidden; }
+.sidebar-content { flex: 1; min-height: 0; overflow-y: auto; }
+.sidebar-settings { flex-shrink: 0; width: 100%; margin-top: 18px; text-align: left; }
+.sidebar-settings span { margin-right: 8px; font-size: 19px; vertical-align: middle; }
+.settings-window { width: 460px; max-width: calc(100% - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 22px; border: 1px solid #647c84; border-radius: 6px; background: #152026; color: #e6ecee; box-shadow: 0 8px 40px #0008; }
+.settings-window::backdrop { background: #0006; }
+.settings-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+.settings-header h2 { margin: 0; font-size: 18px; font-weight: 500; }
+.settings-window label { display: block; margin: 22px 0 8px; font-size: 13px; }
+.settings-window input { width: 100%; min-width: 0; padding: 9px; background: #19292f; color: #e6ecee; border: 1px solid #52666f; border-radius: 4px; font: inherit; font-size: 13px; }
+.settings-window p { color: #a8bac2; font-size: 12px; line-height: 1.6; }
+.settings-window [role="alert"] { color: #f1c979; }
+.settings-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 26px; }
+
+.map-command-menu { position: absolute; z-index: 100; width: 180px; max-width: calc(100% - 8px); max-height: calc(100% - 8px); overflow-y: auto; padding: 6px 0; border: 1px solid #52666f; border-radius: 7px; background: #152026fa; box-shadow: 0 4px 16px #0008; }
+.command-vehicle { display: block; padding: 6px 14px; font-size: 11px; color: #a8bac2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-command-menu button { display: block; width: 100%; padding: 10px 14px; border: 0; border-top: 1px solid #34464f; background: transparent; color: #e6ecee; text-align: left; font-size: 12px; text-transform: uppercase; cursor: pointer; }
+.map-command-menu button:hover:not(:disabled), .map-command-menu button:focus-visible { background: #2b4147; }
+.map-command-menu button:disabled { color: #70838c; cursor: default; }
+.command-disabled-reason { display: block; padding: 8px 14px; font-size: 10px; color: #f1c979; line-height: 1.5; }
+.command-notice { position: absolute; z-index: 101; bottom: 88px; left: 50%; transform: translateX(-50%); max-width: min(600px, calc(100% - 32px)); display: flex; align-items: center; gap: 12px; padding: 12px 15px; border: 1px solid #688d7d; border-radius: 5px; background: #152026f5; color: #c3e7d7; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.command-notice.is-error { border-color: #b29a60; color: #f1c979; }
+.command-notice button { flex-shrink: 0; background: transparent; border: 0; color: inherit; font-size: 20px; cursor: pointer; }
+
+.waypoint-marker { position: relative; display: grid; place-items: center; width: 30px; height: 30px; pointer-events: none; }
+
+.map-tools { display: flex; align-items: center; gap: 12px; }
+.measure-toggle { display: flex; align-items: center; gap: 7px; }
+.measure-toggle[aria-pressed="true"] { color: #b3ff70; border-color: #99d35e; background: #2b3e28; }
+.is-measuring .map, .is-measuring .vehicle-marker { cursor: crosshair; }
+.measure-hint { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 7px 10px; border-radius: 4px; background: #152026e8; color: #c1d9b0; font-size: 11px; line-height: 1.5; pointer-events: none; }
+.measure-overlay { position: absolute; inset: 0; pointer-events: none; }
+.measure-halo { stroke: #244415; stroke-width: 5; }
+.measure-line { stroke: #a4ff39; stroke-width: 2; }
+.measure-overlay circle { fill: #a4ff39; stroke: #244415; stroke-width: 1.5; }
+.measure-overlay text { fill: #b1ff55; font: 13px 'IBM Plex Mono', monospace; paint-order: stroke; stroke: #152026; stroke-width: 3px; stroke-linejoin: round; }
+@media (max-width: 700px) { .map-tools { gap: 6px; } .map-tools > .eyebrow { display: none; } }

@@ -29,8 +29,12 @@ type Callbacks = {
   onNavigation: (id: string, navigation: NavigationState) => void;
 };
 
-// Only the rosbridge operations needed for discovery and read-only navigation.
-export function connectRosbridge(url: string, callbacks: Callbacks): () => void {
+export type RosbridgeConnection = {
+  disconnect: () => void;
+  callService: (service: string, type: string, args: Record<string, number>) => Promise<unknown>;
+};
+
+export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeConnection {
   let stopped = false;
   let socket: WebSocket | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -39,6 +43,14 @@ export function connectRosbridge(url: string, callbacks: Callbacks): () => void 
   let requestTimer: ReturnType<typeof setTimeout> | undefined;
   let sequence = 0;
   let pendingRequest: string | null = null;
+  const serviceCalls = new Map<string, { resolve: (values: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
+  const rejectServiceCalls = () => {
+    for (const call of serviceCalls.values()) {
+      clearTimeout(call.timer);
+      call.reject(new Error('Connection closed before acknowledgement; the command may have executed. It will not be retried.'));
+    }
+    serviceCalls.clear();
+  };
   const subscriptions = new Map<string, string>();
 
   const clearTimers = () => {
@@ -96,7 +108,13 @@ export function connectRosbridge(url: string, callbacks: Callbacks): () => void 
         return;
       }
       if (!isRecord(message)) return;
-      if (message.op === 'service_response' && message.id === pendingRequest) {
+      if (message.op === 'service_response' && typeof message.id === 'string' && serviceCalls.has(message.id)) {
+        const call = serviceCalls.get(message.id)!;
+        clearTimeout(call.timer);
+        serviceCalls.delete(message.id);
+        if (message.result === false) call.reject(new Error('Rosbridge rejected the service call.'));
+        else call.resolve(message.values);
+      } else if (message.op === 'service_response' && message.id === pendingRequest) {
         clearTimeout(requestTimer);
         pendingRequest = null;
         const topics = message.result === false ? null : navigationTopics(message.values);
@@ -127,7 +145,13 @@ export function connectRosbridge(url: string, callbacks: Callbacks): () => void 
         }
         callbacks.onNavigation(id, message.msg);
       } else if (message.op === 'status' && message.level === 'error') {
-        callbacks.onWarning(typeof message.msg === 'string' ? message.msg : 'Rosbridge reported an error.');
+        const error = typeof message.msg === 'string' ? message.msg : 'Rosbridge reported an error.';
+        const call = typeof message.id === 'string' ? serviceCalls.get(message.id) : undefined;
+        if (call) {
+          clearTimeout(call.timer);
+          serviceCalls.delete(message.id as string);
+          call.reject(new Error(error));
+        } else callbacks.onWarning(error);
         if (typeof message.id === 'string' && message.id.startsWith('nav:')) subscriptions.delete(message.id.slice(4));
       }
     };
@@ -139,16 +163,31 @@ export function connectRosbridge(url: string, callbacks: Callbacks): () => void 
       if (!active()) return;
       clearTimers();
       subscriptions.clear();
+      rejectServiceCalls();
       callbacks.onStatus('disconnected');
       retryTimer = setTimeout(connect, 2000);
     };
   };
 
   connect();
-  return () => {
-    stopped = true;
-    clearTimers();
-    clearTimeout(retryTimer);
-    socket?.close();
+  return {
+    callService: (service, type, args) => new Promise((resolve, reject) => {
+      if (stopped || !socket || socket.readyState !== WebSocket.OPEN) { reject(new Error('ROS is disconnected; command was not sent.')); return; }
+      const id = `command-${++sequence}`;
+      const timer = setTimeout(() => {
+        serviceCalls.delete(id);
+        reject(new Error('No acknowledgement within 5 seconds; the command may have executed. It will not be retried.'));
+      }, 5000);
+      serviceCalls.set(id, { resolve, reject, timer });
+      try { socket.send(JSON.stringify({ op: 'call_service', id, service, type, args })); }
+      catch { clearTimeout(timer); serviceCalls.delete(id); reject(new Error('Could not send the command.')); }
+    }),
+    disconnect: () => {
+      stopped = true;
+      clearTimers();
+      clearTimeout(retryTimer);
+      rejectServiceCalls();
+      socket?.close();
+    },
   };
 }

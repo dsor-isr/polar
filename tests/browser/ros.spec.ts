@@ -74,7 +74,7 @@ test('ROS discovers topics, updates telemetry and markers, marks stale, and reco
   await page.getByRole('button', { name: 'Open sidebar' }).click();
   const list = page.getByRole('complementary', { name: 'ROS vehicles' });
   await expect(list.getByRole('button', { name: /myellow0/ })).toContainText('Waiting');
-  await expect(list.getByRole('button')).toHaveCount(1);
+  await expect(list.getByRole('button', { name: /myellow0/ })).toHaveCount(1);
   await expect(page.getByRole('button', { name: /Select Medusa/ })).toHaveCount(0);
   await expect.poll(() => operations.filter((message) => message.op === 'subscribe').length).toBe(1);
 
@@ -126,8 +126,10 @@ test('ROS discovers topics, updates telemetry and markers, marks stale, and reco
     });
   });
   const subscriptionsBefore = operations.length;
+  if (await page.getByRole('button', { name: 'Open sidebar' }).isVisible()) await page.getByRole('button', { name: 'Open sidebar' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByLabel('Rosbridge URL', { exact: true }).fill('ws://127.0.0.1:9092');
-  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await page.getByRole('button', { name: 'Save settings', exact: true }).click();
   await expect(marker).toHaveCount(0);
   await expect(list).toContainText('Waiting for vehicle navigation topics.');
   await page.waitForTimeout(3200);
@@ -152,7 +154,7 @@ test('startup connects to ROS automatically and never inserts sample vehicles', 
   await expect(page.getByText('SIMULATED DATA', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Open sidebar' }).click();
   const list = page.getByRole('complementary', { name: 'ROS vehicles' });
-  await expect(list.getByRole('button')).toHaveCount(0);
+  await expect(list.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(1);
   await expect(list).toContainText('Waiting for vehicle navigation topics.');
 });
 
@@ -183,10 +185,11 @@ test('a missing rosapi response times out and an endpoint override recovers on m
   });
   await page.goto('/');
   await expect(page.getByRole('alert')).toContainText('Topic discovery timed out', { timeout: 7000 });
+  if (await page.getByRole('button', { name: 'Open sidebar' }).isVisible()) await page.getByRole('button', { name: 'Open sidebar' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByLabel('Rosbridge URL', { exact: true }).fill('ws://127.0.0.1:9091');
-  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await page.getByRole('button', { name: 'Save settings', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Open sidebar' }).click();
   await expect(page.getByRole('button', { name: /myellow0 Waiting/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: '/tmp/apollo-ros-mobile.png' });

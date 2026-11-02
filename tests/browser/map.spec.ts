@@ -68,7 +68,11 @@ test('failed imagery requests show a retry message', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
 });
 
-test('close zoom loads detailed tiles through level 19 instead of enlarging level 14', async ({ page }) => {
+test('close zoom loads detail through level 19 and enlarges it through level 24', async ({ page }) => {
+  const requestedZooms: number[] = [];
+  page.on('request', (request) => {
+    if (request.url().startsWith(IMAGERY_URL)) requestedZooms.push(Number(request.url().slice(IMAGERY_URL.length).split('/')[0]));
+  });
   await page.goto('/');
   // Inspect detail on land rather than the river at the initial map center.
   await page.getByRole('region', { name: /^Interactive satellite map/ }).focus();
@@ -85,6 +89,24 @@ test('close zoom loads detailed tiles through level 19 instead of enlarging leve
     expect((await response.body()).length).toBeGreaterThan(2000);
   }
   await page.waitForTimeout(1000);
+  const scale = page.locator('.ol-scale-line-inner');
+  const scaleMeters = async () => {
+    const [value, unit] = (await scale.innerText()).split(' ');
+    return Number(value) * (unit === 'mm' ? 0.001 : unit === 'cm' ? 0.01 : unit === 'km' ? 1000 : 1);
+  };
+  const imageryScale = await scaleMeters();
+  const bounds = (await page.locator('.map').boundingBox())!;
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  for (let zoom = 20; zoom <= 24; zoom++) {
+    await page.mouse.wheel(0, -400);
+    await page.waitForTimeout(350);
+  }
+  expect(await scaleMeters()).toBeLessThan(imageryScale / 16);
+  expect(Math.max(...requestedZooms)).toBe(19);
+  const maximumScale = await scale.innerText();
+  await page.mouse.wheel(0, -400);
+  await page.waitForTimeout(350);
+  await expect(scale).toHaveText(maximumScale);
   await page.screenshot({ path: '/tmp/apollo-map-close-zoom.png' });
   await expect(page.locator('.imagery-error')).not.toBeVisible();
 });

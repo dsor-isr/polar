@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Map from 'ol/Map.js';
 import View from 'ol/View.js';
 import TileLayer from 'ol/layer/Tile.js';
@@ -8,15 +8,21 @@ import { defaults as defaultInteractions, DragPan } from 'ol/interaction.js';
 import { fromLonLat, toLonLat, transform } from 'ol/proj.js';
 import { formatDegrees, gridStep, normalizeLongitude, toUtm } from './coordinates';
 import { vehicleStatus } from './vehicles';
+import { WaypointMarker } from './WaypointMarker';
 import { VehicleMarker } from './VehicleMarker';
+import { VehicleTrail } from './VehicleTrail';
 import { VehicleListPanel } from './VehicleListPanel';
 import { VehicleTelemetry } from './VehicleTelemetry';
 import { RosConnectionControls } from './RosConnectionControls';
+import { MeasureTool } from './MeasureTool';
+import { MapCommandMenu } from './MapCommandMenu';
+import { SettingsWindow } from './SettingsWindow';
+import { loadSettings, saveSettings } from './settings';
+import type { Settings } from './settings';
 import { useRosVehicles } from './useRosVehicles';
 
 const INITIAL_CENTER = [-9.14, 38.70];
 const INITIAL_ZOOM = 12;
-const DEFAULT_ROSBRIDGE_URL = import.meta.env.VITE_ROSBRIDGE_URL || `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.hostname || 'localhost'}:9090`;
 type GridTick = { pixel: number; label: string };
 type Grid = { width: number; height: number; longitude: GridTick[]; latitude: GridTick[] };
 type TelemetryWindow = { vehicleId: string; pinned: boolean; initialOffset: number; zIndex: number };
@@ -70,14 +76,25 @@ function CoordinateGrid({ grid }: { grid: Grid }) {
 }
 
 export function MapView() {
-  const [rosbridgeUrl, setRosbridgeUrl] = useState(DEFAULT_ROSBRIDGE_URL);
+  const [settings, setSettings] = useState(loadSettings);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsWarning, setSettingsWarning] = useState<string | null>(null);
   const [connectionAttempt, setConnectionAttempt] = useState(0);
-  const ros = useRosVehicles(rosbridgeUrl, connectionAttempt);
+  const ros = useRosVehicles(settings.rosbridgeUrl, connectionAttempt, settings.trailPointLimit);
   const vehicles = ros.vehicles;
   const targetRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<Map | null>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
+  const [measureEnabled, setMeasureEnabled] = useState(false);
+  const measureEnabledRef = useRef(false);
+  measureEnabledRef.current = measureEnabled;
+  const disableMeasure = useCallback(() => setMeasureEnabled(false), []);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [commandMenu, setCommandMenu] = useState<{ vehicleId: string; longitude: number; latitude: number; x: number; y: number } | null>(null);
+  const closeCommandMenu = useCallback(() => setCommandMenu(null), []);
+  const commandVehicle = vehicles.find((vehicle) => vehicle.id === commandMenu?.vehicleId);
+  const commandDisabledReason = ros.commandPending ? 'Waiting for command acknowledgement.'
+    : !commandVehicle || vehicleStatus(commandVehicle, ros.status === 'connected', ros.now) !== 'Live' ? 'Fresh navigation and a ROS connection are required.' : null;
   const [telemetryWindows, setTelemetryWindows] = useState<TelemetryWindow[]>([]);
   const [position, setPosition] = useState(INITIAL_CENTER);
   const [positionSource, setPositionSource] = useState('Map center');
@@ -91,6 +108,7 @@ export function MapView() {
 
     const source = new XYZ({
       url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      // Enlarge the best available tiles when the view zooms beyond imagery detail.
       maxZoom: 19,
       crossOrigin: 'anonymous',
       attributions: 'Imagery © <a href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9" target="_blank" rel="noopener noreferrer">Esri World Imagery</a> · Esri, Maxar, Earthstar Geographics, and the GIS User Community',
@@ -99,7 +117,7 @@ export function MapView() {
     const map = new Map({
       target,
       layers: [new TileLayer({ source })],
-      view: new View({ center: fromLonLat(INITIAL_CENTER), zoom: INITIAL_ZOOM, minZoom: 2, maxZoom: 19, enableRotation: false }),
+      view: new View({ center: fromLonLat(INITIAL_CENTER), zoom: INITIAL_ZOOM, minZoom: 2, maxZoom: 24, enableRotation: false }),
       controls: defaultControls({ zoom: false, rotate: false, attributionOptions: { collapsible: false } }).extend([
         new ScaleLine({ units: 'metric' }),
       ]),
@@ -107,7 +125,7 @@ export function MapView() {
         new DragPan({
           condition: (event) => {
             const pointer = event.originalEvent;
-            return pointer instanceof PointerEvent && (pointer.pointerType === 'touch' || pointer.button === 0 || pointer.button === 1);
+            return pointer instanceof PointerEvent && (pointer.pointerType === 'touch' || (pointer.button === 0 && !measureEnabledRef.current) || pointer.button === 1);
           },
         }),
       ]),
@@ -131,7 +149,9 @@ export function MapView() {
     });
     map.on('movestart', showCenter);
     map.on('moveend', showCenter);
-    map.on('click', () => {
+    map.on('click', (event) => {
+      if (measureEnabledRef.current) return;
+      if (event.originalEvent instanceof MouseEvent && event.originalEvent.button !== 0) return;
       setTelemetryWindows((current) => current.filter((window) => window.pinned));
       setSelectedVehicleId(null);
     });
@@ -152,6 +172,7 @@ export function MapView() {
   }, []);
 
   const selectVehicle = (id: string) => {
+    setCommandMenu(null);
     setSelectedVehicleId(id);
     setTelemetryWindows((current) => {
       const existing = current.find((window) => window.vehicleId === id);
@@ -162,6 +183,7 @@ export function MapView() {
   };
 
   const focusTelemetry = (id: string) => {
+    setCommandMenu(null);
     setSelectedVehicleId(id);
     setTelemetryWindows((current) => {
       const window = current.find((entry) => entry.vehicleId === id);
@@ -183,20 +205,46 @@ export function MapView() {
     <main className="app-shell">
       <header className="app-header">
         <div className="brand"><span className="brand-mark" aria-hidden="true">A</span><h1>apollo</h1><span className="brand-divider" /><span className="app-description">GROUND CONTROL</span></div>
-        <RosConnectionControls initialUrl={DEFAULT_ROSBRIDGE_URL} status={ros.status} warning={ros.warning}
-          onConnect={(url) => { setSelectedVehicleId(null); setTelemetryWindows([]); setRosbridgeUrl(url); setConnectionAttempt((attempt) => attempt + 1); }} />
+        <div className="map-tools" role="group" aria-label="Map tools">
+          <span className="eyebrow">TOOLS</span>
+          <button type="button" className="panel-toggle measure-toggle" aria-pressed={measureEnabled} title="Measure distance and bearing. Drag on the map; hold Shift to snap to 45°." onClick={() => { closeCommandMenu(); setMeasureEnabled((enabled) => !enabled); }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 16L16 3L21 8L8 21ZM7 12L10 15M11 8L14 11M15 4L18 7" /></svg>
+            Measure
+          </button>
+        </div>
+        <RosConnectionControls status={ros.status} warning={[ros.warning, ros.trailWarning, settingsWarning].filter(Boolean).join(' ') || null} />
       </header>
 
       <div className="workspace-main">
-      <VehicleListPanel open={isSidebarOpen} vehicles={vehicles} selectedId={selectedVehicleId} onSelect={selectVehicleFromList} connected={ros.status === 'connected'} now={ros.now} />
+      <VehicleListPanel open={isSidebarOpen} vehicles={vehicles} selectedId={selectedVehicleId} onSelect={selectVehicleFromList} connected={ros.status === 'connected'} now={ros.now} onToggleTrail={ros.toggleTrail} onClearTrail={ros.clearTrail} onOpenSettings={() => setSettingsOpen(true)} />
       <button type="button" className={`sidebar-handle${isSidebarOpen ? ' is-open' : ''}`} aria-label={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'} title={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'} aria-expanded={isSidebarOpen} aria-controls="workspace-sidebar" onClick={() => setIsSidebarOpen(!isSidebarOpen)}><span aria-hidden="true">{isSidebarOpen ? '«' : '»'}</span></button>
-      <section className="map-workspace" aria-label="Satellite map workspace">
-        <div ref={targetRef} className="map" tabIndex={0} role="region" onContextMenu={(event) => event.preventDefault()} aria-label="Interactive satellite map. Drag with the left or middle mouse button to pan. Scroll to zoom. Arrow keys pan; plus and minus zoom." />
+      <section className={`map-workspace${measureEnabled ? ' is-measuring' : ''}`} aria-label="Satellite map workspace">
+        <div ref={targetRef} className="map" tabIndex={0} role="region" onContextMenu={(event) => {
+          event.preventDefault();
+          if (measureEnabled || !map || !selectedVehicleId) return;
+          const [longitude, latitude] = toLonLat(map.getEventCoordinate(event.nativeEvent));
+          const [x, y] = map.getEventPixel(event.nativeEvent);
+          setCommandMenu({ vehicleId: selectedVehicleId, longitude: normalizeLongitude(longitude), latitude, x, y });
+        }} aria-label="Interactive satellite map. Drag with the left or middle mouse button to pan. Scroll to zoom. Arrow keys pan; plus and minus zoom." />
         <CoordinateGrid grid={grid} />
+        {map && measureEnabled && <MeasureTool map={map} onDisable={disableMeasure} />}
+        {map && vehicles.map((vehicle) => <VehicleTrail key={vehicle.id} map={map} color={vehicle.color} vehicleId={vehicle.id} trail={vehicle.trail} />)}
+        {map && vehicles.map((vehicle) => {
+          const waypoint = ros.waypoints[vehicle.id];
+          return waypoint && <WaypointMarker key={vehicle.id} map={map} vehicleName={vehicle.name} color={vehicle.color} longitude={waypoint.longitude} latitude={waypoint.latitude} />;
+        })}
         {map && vehicles.map((vehicle) => (
           <VehicleMarker key={vehicle.id} map={map} vehicle={vehicle} selected={vehicle.id === selectedVehicleId} onSelect={selectVehicle} status={vehicleStatus(vehicle, ros.status === 'connected', ros.now)} />
         ))}
 
+        {commandMenu && commandVehicle && map && <MapCommandMenu map={map} x={commandMenu.x} y={commandMenu.y} vehicleName={commandVehicle.name}
+          disabledReason={commandDisabledReason} onClose={closeCommandMenu} onGoHere={() => {
+            void ros.goHere(commandMenu.vehicleId, commandMenu.longitude, commandMenu.latitude);
+            closeCommandMenu(); targetRef.current?.focus();
+          }} />}
+        {ros.commandNotice && <div className={`command-notice${ros.commandNotice.error ? ' is-error' : ''}`} role={ros.commandNotice.error ? 'alert' : 'status'}>
+          <span>{ros.commandNotice.text}</span><button type="button" aria-label="Dismiss command message" onClick={ros.dismissCommandNotice}>×</button>
+        </div>}
         {imageryError && <div className="imagery-error" role="status">Some satellite tiles could not load. Check your internet connection. <button onClick={() => { setImageryError(false); const layer = map?.getLayers().item(0); if (layer instanceof TileLayer) layer.getSource()?.refresh(); }}>Retry</button></div>}
         {telemetryWindows.map((window) => {
           const vehicle = vehicles.find((entry) => entry.id === window.vehicleId);
@@ -208,6 +256,13 @@ export function MapView() {
         })}
       </section>
       </div>
+
+      {settingsOpen && <SettingsWindow settings={settings} onClose={() => setSettingsOpen(false)} onSave={(next: Settings) => {
+        setSettingsWarning(saveSettings(next) ? null : 'Settings apply for this session but could not be saved in this browser.');
+        if (next.rosbridgeUrl !== settings.rosbridgeUrl) { setSelectedVehicleId(null); setCommandMenu(null); setTelemetryWindows([]); }
+        setSettings(next);
+        setSettingsOpen(false);
+      }} onReconnect={() => setConnectionAttempt((attempt) => attempt + 1)} />}
 
       <footer className="coordinate-bar">
         <div className="coordinate-source"><span className="status-dot" /><span>{positionSource}</span></div>
