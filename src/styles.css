@@ -35,6 +35,7 @@ h1 { margin: 0; font-size: 23px; font-weight: 600; letter-spacing: -1px; }
 .status-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #a5d8bf; flex-shrink: 0; }
 .map-workspace { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #202f39; }
 .map { width: 100%; height: 100%; cursor: grab; }
+.map-workspace[data-base-map="osm-dark"] .base-map-layer { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.9); }
 .map:active { cursor: grabbing; }
 .coordinate-grid { position: absolute; inset: 0; pointer-events: none; }
 .grid-line { stroke: #e4f5f5; stroke-opacity: .22; stroke-width: 1; stroke-dasharray: 3 5; }
@@ -54,13 +55,20 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .unit { color: #9aabb2; }
 .interaction-hint { margin-left: auto; font-size: 10px; color: #8c9fa8; }
 .interaction-hint span { margin: 0 6px; }
+.simulation-stats { display: flex; align-items: center; gap: 10px; margin-left: auto; padding-left: 18px; border-left: 1px solid #334047; color: #9aabb2; font: 10px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.simulation-stats-label { color: #8c9fa8; font-size: 9px; letter-spacing: 1px; }
+.simulation-stats dl, .simulation-stats dl > div { display: flex; align-items: center; gap: 6px; margin: 0; }
+.simulation-stats dl { gap: 10px; }
+.simulation-stats dl > div + div::before { content: '·'; margin-right: 4px; color: #6d818b; }
+.simulation-stats dt { color: #8c9fa8; }
+.simulation-stats dd { margin: 0; }
+@media (max-width: 700px) { .simulation-stats { margin-left: 0; padding-left: 0; border-left: 0; } }
 .imagery-error { position: absolute; left: 50%; top: 45px; transform: translateX(-50%); max-width: 360px; padding: 12px 15px; background: #292719f5; border: 1px solid #b29a60; border-radius: 5px; font-size: 12px; line-height: 1.5; }
 .imagery-error button { margin-left: 10px; color: #ffdf9d; background: none; border: none; text-decoration: underline; cursor: pointer; }
 .workspace-main { --sidebar-width: min(280px, calc(100% - 32px)); position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; }
 .panel-toggle { padding: 7px 10px; border: 1px solid #52666f; border-radius: 4px; background: #19292f; color: #e6ecee; font-size: 12px; cursor: pointer; }
 .panel-toggle:hover, .panel-toggle[aria-expanded="true"] { background: #2b4147; border-color: #a5e2c6; }
 .map-workspace { min-width: 0; isolation: isolate; }
-.source-badge { font: 9px 'IBM Plex Mono', monospace; letter-spacing: .8px; color: #f1d393; border: 1px solid #796745; background: #302a1e; padding: 5px 7px; border-radius: 3px; white-space: nowrap; }
 .vehicle-panel { position: absolute; inset: 0 auto 0 0; z-index: 10; width: var(--sidebar-width); padding: 22px 18px; border-right: 1px solid #334047; overflow-y: auto; background: #152026; transform: translateX(-100%); visibility: hidden; pointer-events: none; transition: transform 180ms ease, visibility 0s 180ms; }
 .vehicle-panel.is-open { transform: translateX(0); visibility: visible; pointer-events: auto; transition-delay: 0s; }
 .sidebar-handle { position: absolute; z-index: 11; left: 0; top: 50%; transform: translateY(-50%); width: 32px; height: 64px; border: 1px solid #52666f; border-left: 0; border-radius: 0 7px 7px 0; padding: 0; background: #152026; color: #c7ded9; font-size: 25px; cursor: pointer; transition: left 180ms ease; box-shadow: 3px 2px 8px #0003; }
@@ -84,28 +92,75 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .vehicle-marker.is-stale .vehicle-symbol { opacity: .6; border-style: dashed; }
 .vehicle-marker.is-stale .vehicle-marker-label { border: 1px dashed #f1c979; }
 .vehicle-empty { color: #9aabb2; font-size: 12px; line-height: 1.7; margin: 24px 0 0; }
-.vehicle-telemetry { position: absolute; top: 44px; right: 80px; z-index: 2; display: flex; flex-direction: column; width: 330px; height: 490px; max-width: 100%; max-height: calc(100% - 24px); padding: 14px 18px 18px; border: 1px solid #647c84; border-radius: 5px; background: #152026f5; box-shadow: 0 6px 24px #0006; }
-.telemetry-header, .vehicle-telemetry > h2 { flex-shrink: 0; }
-.telemetry-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 8px; }
+.vehicle-telemetry { position: absolute; top: 44px; right: 80px; z-index: 2; display: flex; flex-direction: column; width: 370px; height: 490px; max-width: 100%; max-height: calc(100% - 24px); padding: 14px 18px 18px; border: 1px solid #647c84; border-radius: 5px; background: #152026f5; box-shadow: 0 6px 24px #0006; }
+.telemetry-header, .telemetry-identity { flex-shrink: 0; }
+.telemetry-body { display: flex; flex: 1; min-height: 0; }
+.telemetry-content { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 8px; }
 .telemetry-content:focus-visible { outline: 1px solid #a5e2c6; outline-offset: -1px; }
 .telemetry-resize-handle { position: absolute; bottom: 0; left: 0; width: 100%; height: 14px; padding: 0; border: 0; border-radius: 0 0 5px 5px; background: #1b2d34; cursor: ns-resize; touch-action: none; }
 .telemetry-resize-handle::after { content: ''; display: block; width: 40px; height: 3px; margin: auto; border-radius: 2px; background: #8199a3; }
 .telemetry-resize-handle:hover { background: #34464f; }
 .telemetry-group + .telemetry-group { border-top: 1px solid #34464f; margin-top: 20px; padding-top: 16px; }
-.telemetry-group h3 { margin: 0 0 12px; color: #b2c7d0; font-size: 11px; font-weight: 500; }
-.telemetry-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.telemetry-header button { width: 30px; height: 30px; border: 0; background: transparent; color: #c9d6dc; cursor: pointer; font-size: 23px; border-radius: 3px; }
-.telemetry-header button:hover { background: #34464f; }
+.telemetry-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.telemetry-group h3 { margin: 0; color: #b2c7d0; font-size: 11px; font-weight: 500; }
+.telemetry-header { display: flex; align-items: center; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid #34464f; }
+.telemetry-header button { display: grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px; padding: 0; border: 0; background: transparent; color: #c9d6dc; cursor: pointer; font-size: 23px; border-radius: 3px; }
+.telemetry-header button:hover:not(:disabled) { background: #34464f; }
+.telemetry-header button:disabled { opacity: .4; cursor: default; }
 .telemetry-header .telemetry-pin { display: grid; place-items: center; flex-shrink: 0; }
+.telemetry-network { display: grid; place-items: center; flex-shrink: 0; width: 22px; height: 30px; }
+.telemetry-network.is-connected { color: #a5e2c6; }
+.telemetry-network.is-unavailable { color: #f0958d; }
 .telemetry-pin[aria-pressed="true"] { color: #a5e2c6; background: #2b4147; }
-.telemetry-header .telemetry-drag-handle { display: flex; align-items: center; gap: 8px; flex: 1; width: auto; text-align: left; cursor: grab; touch-action: none; user-select: none; font-size: 18px; }
+.telemetry-header .telemetry-drag-handle { width: 18px; margin-right: auto; cursor: grab; touch-action: none; user-select: none; font-size: 18px; color: #8c9fa8; }
 .telemetry-header .telemetry-drag-handle:active { cursor: grabbing; }
-.vehicle-telemetry h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 500; margin: 8px 0 18px; }
-.vehicle-telemetry h2 .source-badge { margin-left: auto; font-size: 8px; padding: 4px; }
+.telemetry-header .telemetry-drag-handle:disabled { opacity: .35; cursor: default; }
+.telemetry-toolbar-divider { width: 1px; height: 18px; background: #34464f; margin: 0 2px; flex-shrink: 0; }
+.telemetry-header .telemetry-pause { color: #f1d393; }
+.telemetry-header .telemetry-dive { color: #a5e2c6; }
+.telemetry-header .telemetry-stop, .telemetry-header .telemetry-close:hover { color: #f0958d; }
+.telemetry-header button[aria-expanded="true"] { background: #2b4147; color: #a5e2c6; }
+.vehicle-telemetry h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 500; margin: 12px 0; }
+.telemetry-identity { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .vehicle-telemetry dl { margin: 0; }
 .vehicle-telemetry dl > div { display: flex; justify-content: space-between; gap: 12px; margin-top: 13px; }
 .vehicle-telemetry dt { min-width: 0; font-size: 11px; color: #9aabb2; }
 .vehicle-telemetry dd { min-width: 0; max-width: 60%; margin: 0; text-align: right; overflow-wrap: anywhere; font: 11px 'IBM Plex Mono', monospace; }
+.telemetry-reference { color: #a5e2c6; }
+.telemetry-value-key { flex-shrink: 0; color: #9aabb2; font-size: 10px; white-space: nowrap; }
+.telemetry-preview-notice { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-bottom: 12px; padding: 8px; border: 1px solid #796745; border-radius: 3px; color: #f1d393; font-size: 11px; line-height: 1.5; }
+.telemetry-preview-notice button { border: 0; background: none; color: inherit; margin-left: auto; cursor: pointer; font-size: 18px; }
+.telemetry-camera { margin-bottom: 14px; }
+.telemetry-camera-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; aspect-ratio: 16 / 9; padding: 12px; border: 1px solid #34464f; border-radius: 4px; background: #0e181d; color: #8c9fa8; font-size: 12px; text-align: center; }
+.telemetry-camera-screen small { font-size: 10px; line-height: 1.5; }
+.vehicle-telemetry.is-expanded { width: calc(100% - 32px); max-width: 1160px; max-height: calc(100% - 32px); background: #152026fc; }
+.is-expanded .telemetry-header { justify-content: flex-end; }
+.telemetry-expanded-body { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 24px; }
+.telemetry-charts { min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 0 20px; border-left: 1px solid #34464f; scrollbar-width: thin; }
+.telemetry-charts-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.telemetry-charts h3 { margin: 0; font-size: 15px; font-weight: 500; }
+.telemetry-charts-heading p { color: #8c9fa8; font-size: 10px; margin: 6px 0 0; }
+.telemetry-time-range { flex-shrink: 0; padding: 5px 8px; border: 1px solid #34464f; border-radius: 3px; color: #b2c7d0; font: 10px 'IBM Plex Mono', monospace; }
+.telemetry-chart-legend { display: flex; gap: 16px; margin: 15px 0; font-size: 10px; }
+.telemetry-chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.telemetry-chart-legend i { width: 16px; border-top: 2px solid currentColor; }
+.telemetry-chart-legend .telemetry-reference i { border-top-style: dashed; }
+.telemetry-chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.telemetry-chart { min-width: 0; padding: 12px; border: 1px solid #34464f; border-radius: 5px; background: #111d23; }
+.telemetry-chart-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.telemetry-chart-title h4 { margin: 0; color: #c9d6dc; font-size: 11px; font-weight: 500; }
+.telemetry-chart-title span { color: #8c9fa8; font: 10px 'IBM Plex Mono', monospace; }
+.telemetry-chart svg { display: block; width: 100%; margin-top: 12px; overflow: visible; }
+.telemetry-chart-gridlines { fill: none; stroke: #2b3c44; stroke-width: .7; }
+.telemetry-chart-reference { fill: none; stroke: #a5e2c6; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.telemetry-chart-state { fill: none; stroke: #e6ecee; stroke-width: 1.8; stroke-linejoin: round; }
+.telemetry-chart-ticks { fill: #8c9fa8; font: 9px 'IBM Plex Mono', monospace; }
+@media (max-width: 850px) {
+  .telemetry-expanded-body { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; gap: 24px; }
+  .is-expanded .telemetry-content, .telemetry-charts { flex: none; overflow: visible; }
+  .telemetry-charts { order: -1; border-left: 0; padding: 0 4px 16px 0; border-bottom: 1px solid #34464f; }
+}
+@media (max-width: 500px) { .telemetry-chart-grid { grid-template-columns: 1fr; } }
 .vehicle-marker { position: relative; display: grid; place-items: center; background: none; border: none; padding: 0; width: 44px; height: 44px; cursor: pointer; }
 .vehicle-symbol { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid currentColor; border-radius: 50%; background: #13242cdb; box-shadow: 0 2px 9px #0008; }
 .vehicle-marker:hover .vehicle-symbol, .vehicle-marker.is-selected .vehicle-symbol { box-shadow: 0 0 0 4px #ffffff4a, 0 2px 9px #0008; border-width: 2px; }
@@ -134,6 +189,24 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .sidebar-settings span { margin-right: 8px; font-size: 19px; vertical-align: middle; }
 .settings-window { width: 460px; max-width: calc(100% - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 22px; border: 1px solid #647c84; border-radius: 6px; background: #152026; color: #e6ecee; box-shadow: 0 8px 40px #0008; }
 .settings-window::backdrop { background: #0006; }
+.dive-dialog { width: 420px; }
+.dive-dialog .dive-mode { display: flex; gap: 12px; margin: 0; padding: 0; border: 0; }
+.dive-mode legend { margin-bottom: 12px; color: #9aabb2; font-size: 11px; }
+.dive-dialog .dive-mode label { display: flex; flex: 1; align-items: center; gap: 8px; margin: 0; padding: 12px; border: 1px solid #40545e; border-radius: 4px; background: #19292f; cursor: pointer; }
+.dive-dialog .dive-mode label:has(input:checked) { border-color: #a5e2c6; background: #243c3e; }
+.dive-dialog .dive-mode input { width: auto; margin: 0; accent-color: #a5e2c6; }
+.dive-help { color: #9aabb2; font-size: 11px; line-height: 1.6; margin: 9px 0 16px; }
+.dive-error { color: #f1d393; font-size: 12px; line-height: 1.5; }
+.dive-hold-button { position: relative; overflow: hidden; width: 100%; min-height: 48px; margin-top: 6px; border: 1px solid #7dbd9f; border-radius: 4px; background: #243c3e; color: #d6f2e4; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.dive-hold-button:disabled { opacity: .45; cursor: default; }
+.dive-hold-progress { position: absolute; inset: 0 auto 0 0; background: #4b8269; pointer-events: none; }
+.dive-hold-label { position: relative; font-size: 12px; font-weight: 500; pointer-events: none; }
+@media (max-width: 380px) {
+  .telemetry-header { gap: 2px; }
+  .telemetry-header button { width: 28px; }
+  .telemetry-header .telemetry-drag-handle { width: 14px; }
+  .telemetry-network { width: 20px; }
+}
 .settings-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
 .settings-header h2 { margin: 0; font-size: 18px; font-weight: 500; }
 .settings-window label { display: block; margin: 22px 0 8px; font-size: 13px; }

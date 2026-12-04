@@ -1,5 +1,7 @@
 import type { NavigationState } from './navigation';
 import type { Trail } from '../trails/trails';
+import type { InnerLoopReferences, InnerLoopStatus } from './innerLoopReferences';
+import type { VerticalStatusSample } from './vehicleVertical';
 
 export type Vehicle = {
   id: string;
@@ -9,6 +11,9 @@ export type Vehicle = {
   lastReceivedAtMs: number | null;
   isDiscovered: boolean;
   trail: Trail;
+  references: InnerLoopReferences;
+  innerLoopStatus: InnerLoopStatus | null;
+  verticalStatus: VerticalStatusSample | null;
 };
 
 export function vehicleStatus(vehicle: Vehicle, connected: boolean, now: number): string {

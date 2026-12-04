@@ -41,16 +41,29 @@ test('base map switches independently, preserves the map and overlays, and remem
   await expect(page.locator('.openseamap-layer')).toBeVisible();
   await expect(page.locator('.mission-render-layer')).toBeVisible();
   const order = await page.locator('.ol-layers').evaluate((element) => [...element.children].map((child) => child.className));
-  expect(order[0]).toBe('ol-layer');
+  expect(order[0]).toContain('base-map-layer');
   expect(order.findIndex((name) => name.includes('openseamap-layer'))).toBeLessThan(order.findIndex((name) => name.includes('mission-render-layer')));
+
+  await base.selectOption('osm-dark');
+  await expect(page.locator('.base-map-layer')).toHaveCSS('filter', 'invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.9)');
+  await expect(page.locator('.ol-attribution')).toContainText('OpenStreetMap');
+  await expect(page.getByTestId('latlon')).toHaveText(coordinates);
+  await expect(page.locator('.ol-scale-line-inner')).toHaveText(scale);
+  expect((await marker.boundingBox())!.x).toBeCloseTo(position.x);
+  expect((await marker.boundingBox())!.y).toBeCloseTo(position.y);
+  await expect(marker).toHaveCSS('filter', 'none');
+  await expect(page.locator('.openseamap-layer')).toHaveCSS('filter', 'none');
+  await expect(page.locator('.mission-render-layer')).toHaveCSS('filter', 'none');
 
   satelliteRequests = 0;
   await page.reload();
   await page.getByRole('button', { name: 'Open sidebar' }).click();
-  await expect(base).toHaveValue('osm');
+  await expect(base).toHaveValue('osm-dark');
+  await expect(page.locator('.base-map-layer')).toHaveCSS('filter', 'invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.9)');
   await expect(page.getByRole('checkbox', { name: 'OpenSeaMap', exact: true })).toBeChecked();
   expect(satelliteRequests).toBe(0);
   await base.selectOption('satellite');
+  await expect(page.locator('.base-map-layer')).toHaveCSS('filter', 'none');
   await expect(page.getByRole('link', { name: 'Esri World Imagery', exact: true })).toBeVisible();
   await expect(page.locator('.openseamap-layer')).toBeVisible();
 });
@@ -71,20 +84,22 @@ test('OpenStreetMap errors can be retried and do not follow the user back to sat
   await expect(page.locator('.imagery-error')).toHaveCount(0);
   await base.selectOption('osm');
   await expect(page.locator('.imagery-error')).toContainText('OpenStreetMap');
+  await base.selectOption('osm-dark');
+  await expect(page.locator('.imagery-error')).toContainText('OpenStreetMap');
   fail = false;
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.locator('.imagery-error')).toHaveCount(0);
   await expect(page.locator('.ol-layers > .ol-layer canvas').first()).toBeVisible();
 });
 
-test('live OpenStreetMap base map renders and remains usable on a small screen', async ({ page }) => {
+for (const baseMap of ['osm', 'osm-dark']) test(`live OpenStreetMap ${baseMap === 'osm-dark' ? 'dark' : 'standard'} base map renders and remains usable on a small screen`, async ({ page }) => {
   test.skip(!process.env.LIVE_OSM, 'Opt-in check against the public OpenStreetMap tile service');
   await page.setViewportSize({ width: 390, height: 844 });
   await installRosFixture(page, []);
   await page.goto('/');
   await page.getByRole('button', { name: 'Open sidebar' }).click();
   const response = page.waitForResponse((item) => item.url().startsWith('https://tile.openstreetmap.org/') && item.ok());
-  await page.getByRole('combobox', { name: 'Base map', exact: true }).selectOption('osm');
+  await page.getByRole('combobox', { name: 'Base map', exact: true }).selectOption(baseMap);
   const loaded = await response;
   expect(loaded.headers()['content-type']).toContain('image/');
   expect((await loaded.body()).length).toBeGreaterThan(1000);
@@ -93,5 +108,5 @@ test('live OpenStreetMap base map renders and remains usable on a small screen',
   await expect(page.locator('.ol-attribution')).toContainText('OpenStreetMap');
   await expect(page.locator('.imagery-error')).toHaveCount(0);
   await page.waitForTimeout(500);
-  await page.screenshot({ path: '/tmp/polar-openstreetmap.png' });
+  await page.screenshot({ path: baseMap === 'osm-dark' ? '/tmp/polar-openstreetmap-dark.png' : '/tmp/polar-openstreetmap.png' });
 });

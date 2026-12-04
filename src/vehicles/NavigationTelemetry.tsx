@@ -1,9 +1,13 @@
 import { formatDegrees } from '../map/coordinates';
 import type { NavigationState } from './navigation';
+import type { InnerLoopReferences, InnerLoopStatus, ReferenceChannel } from './innerLoopReferences';
 
 type Props = {
   navigation: NavigationState;
   lastReceivedAtMs: number | null;
+  references: InnerLoopReferences;
+  innerLoopStatus: InnerLoopStatus | null;
+  now: number;
 };
 
 function formatNumber(value: number, decimalPlaces: number, unit = ''): string {
@@ -13,15 +17,20 @@ function formatNumber(value: number, decimalPlaces: number, unit = ''): string {
   return (Number(text) === 0 ? (0).toFixed(decimalPlaces) : text) + unit;
 }
 
-export function NavigationTelemetry({ navigation: nav, lastReceivedAtMs }: Props) {
-  const groups: { title: string; rows: [string, string][] }[] = [
+export function NavigationTelemetry({ navigation: nav, lastReceivedAtMs, references, innerLoopStatus, now }: Props) {
+  const velocityMode = innerLoopStatus?.velocityMode;
+  const groundVelocity = velocityMode === 'velocity_ground_2d' || velocityMode === 'velocity_ground_3d';
+  const waterVelocity = velocityMode === 'velocity_water_2d' || velocityMode === 'velocity_water_3d';
+  const courseReference = innerLoopStatus?.attitudeReferenceMode === 'survey_course_ground';
+  const groups: { title: string; rows: [label: string, value: string, reference?: ReferenceChannel][] }[] = [
     {
       title: 'Overview',
       rows: [
         ['Latitude', formatDegrees(nav.global_position.latitude, 'latitude')],
         ['Longitude', formatDegrees(nav.global_position.longitude, 'longitude')],
-        ['Speed over ground', formatNumber(nav.speed_over_ground, 2, ' m/s')],
-        ['Heading · true', formatNumber(nav.attitude.yaw, 1, '°')],
+        ['Speed over ground', formatNumber(nav.speed_over_ground, 2, ' m/s'), velocityMode === 'survey_speed_ground' ? 'surge' : undefined],
+        ['Heading · true', formatNumber(nav.attitude.yaw, 1, '°'), courseReference ? undefined : 'yaw'],
+        ...(groundVelocity || waterVelocity ? [[`Surge · ${waterVelocity ? 'water' : 'ground'}`, formatNumber(waterVelocity ? nav.velocity_through_water.x : nav.velocity_over_ground.x, 2, ' m/s'), 'surge'] as [string, string, ReferenceChannel]] : []),
       ],
     },
     {
@@ -31,8 +40,8 @@ export function NavigationTelemetry({ navigation: nav, lastReceivedAtMs }: Props
         ['UTM northing', formatNumber(nav.utm_position.northing, 2, ' m')],
         ['UTM zone', `${nav.utm_position.utm_zone}`],
         ['Northern hemisphere', `${nav.utm_position.northp}`],
-        ['Depth', formatNumber(nav.depth, 2, ' m')],
-        ['Altimeter', formatNumber(nav.altimeter, 2, ' m')],
+        ['Depth', formatNumber(nav.depth, 2, ' m'), 'depth'],
+        ['Altimeter', formatNumber(nav.altimeter, 2, ' m'), 'altitude'],
         ['Altitude · WGS 84', formatNumber(nav.altitude_wgs84, 2, ' m')],
         ['Local datum reference', nav.altitude_local_datum.altitude_local_datum_reference || 'Not specified'],
         ['Altitude · local datum', formatNumber(nav.altitude_local_datum.altitude, 2, ' m')],
@@ -41,30 +50,30 @@ export function NavigationTelemetry({ navigation: nav, lastReceivedAtMs }: Props
     {
       title: 'Velocity over ground · body',
       rows: [
-        ['Velocity X', formatNumber(nav.velocity_over_ground.x, 2, ' m/s')],
-        ['Velocity Y', formatNumber(nav.velocity_over_ground.y, 2, ' m/s')],
-        ['Velocity Z', formatNumber(nav.velocity_over_ground.z, 2, ' m/s')],
-        ['Course over ground', formatNumber(nav.course_over_ground, 1, '°')],
+        ['Velocity X', formatNumber(nav.velocity_over_ground.x, 2, ' m/s'), groundVelocity ? 'surge' : undefined],
+        ['Velocity Y', formatNumber(nav.velocity_over_ground.y, 2, ' m/s'), groundVelocity ? 'sway' : undefined],
+        ['Velocity Z', formatNumber(nav.velocity_over_ground.z, 2, ' m/s'), groundVelocity ? 'heave' : undefined],
+        ['Course over ground', formatNumber(nav.course_over_ground, 1, '°'), courseReference ? 'yaw' : undefined],
       ],
     },
     {
       title: 'Velocity through water · body',
       rows: [
-        ['Velocity X', formatNumber(nav.velocity_through_water.x, 2, ' m/s')],
-        ['Velocity Y', formatNumber(nav.velocity_through_water.y, 2, ' m/s')],
-        ['Velocity Z', formatNumber(nav.velocity_through_water.z, 2, ' m/s')],
+        ['Velocity X', formatNumber(nav.velocity_through_water.x, 2, ' m/s'), waterVelocity ? 'surge' : undefined],
+        ['Velocity Y', formatNumber(nav.velocity_through_water.y, 2, ' m/s'), waterVelocity ? 'sway' : undefined],
+        ['Velocity Z', formatNumber(nav.velocity_through_water.z, 2, ' m/s'), waterVelocity ? 'heave' : undefined],
         ['Speed through water', formatNumber(nav.speed_through_water, 2, ' m/s')],
       ],
     },
     {
       title: 'Attitude & angular velocity',
       rows: [
-        ['Roll', formatNumber(nav.attitude.roll, 1, '°')],
-        ['Pitch', formatNumber(nav.attitude.pitch, 1, '°')],
-        ['Yaw', formatNumber(nav.attitude.yaw, 1, '°')],
-        ['Angular velocity X · p', formatNumber(nav.angular_velocity.x, 1, '°/s')],
-        ['Angular velocity Y · q', formatNumber(nav.angular_velocity.y, 1, '°/s')],
-        ['Angular velocity Z · r', formatNumber(nav.angular_velocity.z, 1, '°/s')],
+        ['Roll', formatNumber(nav.attitude.roll, 1, '°'), 'roll'],
+        ['Pitch', formatNumber(nav.attitude.pitch, 1, '°'), 'pitch'],
+        ['Yaw', formatNumber(nav.attitude.yaw, 1, '°'), courseReference ? undefined : 'yaw'],
+        ['Angular velocity X · p', formatNumber(nav.angular_velocity.x, 1, '°/s'), 'roll_rate'],
+        ['Angular velocity Y · q', formatNumber(nav.angular_velocity.y, 1, '°/s'), 'pitch_rate'],
+        ['Angular velocity Z · r', formatNumber(nav.angular_velocity.z, 1, '°/s'), 'yaw_rate'],
       ],
     },
     {
@@ -97,10 +106,36 @@ export function NavigationTelemetry({ navigation: nav, lastReceivedAtMs }: Props
     },
   ];
 
+  if (!groundVelocity && !waterVelocity && velocityMode !== 'survey_speed_ground'
+    && (references.surge || references.sway || references.heave)) {
+    groups.splice(1, 0, {
+      title: velocityMode === 'open_loop' ? 'Open-loop velocity input · fraction' : 'Velocity reference · mode unavailable',
+      rows: [['Surge input', '—', 'surge'], ['Sway input', '—', 'sway'], ['Heave input', '—', 'heave']],
+    });
+  }
+
+  const referenceValue = (label: string, channel: ReferenceChannel) => {
+    const sample = references[channel];
+    const available = sample !== undefined && Number.isFinite(sample.value) && now - sample.receivedAtMs <= 5000;
+    const angle = channel === 'roll' || channel === 'pitch' || channel === 'yaw';
+    const rate = channel === 'roll_rate' || channel === 'pitch_rate' || channel === 'yaw_rate';
+    const linear = channel === 'surge' || channel === 'sway' || channel === 'heave';
+    const unit = angle ? '°' : rate ? '°/s' : linear ? (velocityMode && velocityMode !== 'open_loop' ? ' m/s' : '') : ' m';
+    const title = available ? `${channel}: last received reference; controller activity is not inferred.` : 'No current reference.';
+    return <span className="telemetry-reference" title={title}>
+      <span aria-hidden="true"> / </span><span aria-label={`${label} reference${available ? '' : ' unavailable'}`}>{available ? formatNumber(sample.value, angle || rate ? 1 : 2, unit) : '—'}</span>
+    </span>;
+  };
+
   return groups.map(({ title, rows }) => (
     <section className="telemetry-group" key={title} aria-label={title}>
-      <h3>{title}</h3>
-      <dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      <div className="telemetry-group-heading">
+        <h3>{title}</h3>
+        {title === 'Overview' && <span className="telemetry-value-key">State <span className="telemetry-reference">/ Ref</span></span>}
+      </div>
+      <dl>{rows.map(([label, value, reference]) => <div key={label}><dt>{label}</dt><dd>
+        <span>{value}</span>{reference && referenceValue(label, reference)}
+      </dd></div>)}</dl>
     </section>
   ));
 }

@@ -1,5 +1,11 @@
 import { parseNavigationState, isRecord } from '../vehicles/navigation';
 import type { NavigationState } from '../vehicles/navigation';
+import { parseReference, parseInnerLoopStatus } from '../vehicles/innerLoopReferences';
+import type { ReferenceKind, ReferenceValues, InnerLoopStatus } from '../vehicles/innerLoopReferences';
+import { hasSimulationStatsTopic, parseSimulationStats, SIMULATION_STATS_TOPIC, SIMULATION_STATS_TYPE } from './simulationStats';
+import type { SimulationStats } from './simulationStats';
+import { verticalStatusTopics, parseVerticalStatus, VERTICAL_STATUS_TYPE } from '../vehicles/vehicleVertical';
+import type { VerticalStatus, VerticalStatusTopic } from '../vehicles/vehicleVertical';
 
 // Some bridges emit bare NaN, which JSON.parse rejects. Match quoted strings
 // first so names, frame IDs, and escaped text are preserved verbatim.
@@ -10,6 +16,30 @@ export function parseRosbridgeMessage(text: string): unknown {
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
 export type NavigationTopic = { id: string; topic: string };
 const NAVIGATION_TYPE = 'farol2_interfaces/msg/NavigationState';
+export type InnerLoopTopic = { id: string; topic: string; kind: ReferenceKind | 'status'; type: string };
+
+export function innerLoopTopics(values: unknown, vehicles: NavigationTopic[]): InnerLoopTopic[] {
+  // navigationTopics validates the shared rosapi arrays before this is called.
+  if (!isRecord(values) || !Array.isArray(values.topics) || !Array.isArray(values.types)) return [];
+  const ids = new Set(vehicles.map(({ id }) => id));
+  const result: InnerLoopTopic[] = [];
+  for (let index = 0; index < values.topics.length; index++) {
+    const topic: unknown = values.topics[index];
+    const type: unknown = values.types[index];
+    if (typeof topic !== 'string' || typeof type !== 'string') continue;
+    const match = /^\/([^/]+)\/inner_loop\/(?:ref\/(velocity|attitude|angular_velocity|depth|altitude)|(status))$/.exec(topic);
+    if (!match || !ids.has(match[1])) continue;
+    const name = match[2] ?? match[3];
+    let kind: InnerLoopTopic['kind'];
+    if (name === 'velocity' || name === 'attitude' || name === 'angular_velocity' || name === 'depth' || name === 'altitude' || name === 'status') kind = name;
+    else continue;
+    const expected = kind === 'status' ? 'farol2_inner_loop/msg/InnerLoopStatus'
+      : kind === 'depth' || kind === 'altitude' ? 'std_msgs/msg/Float32' : 'geometry_msgs/msg/Vector3';
+    if (type !== expected && type !== expected.replace('/msg/', '/')) continue;
+    if (!result.some((entry) => entry.topic === topic)) result.push({ id: match[1], topic, kind, type: expected });
+  }
+  return result;
+}
 
 export function navigationTopics(values: unknown): NavigationTopic[] | null {
   if (!isRecord(values) || !Array.isArray(values.topics) || !Array.isArray(values.types)
@@ -33,11 +63,18 @@ type Callbacks = {
   onWarning: (message: string | null) => void;
   onDiscovery: (topics: NavigationTopic[]) => void;
   onNavigation: (id: string, navigation: NavigationState) => void;
+  onInnerLoopDiscovery: (topics: InnerLoopTopic[]) => void;
+  onReference: (id: string, values: ReferenceValues) => void;
+  onInnerLoopStatus: (id: string, status: InnerLoopStatus) => void;
+  onSimulationStats: (stats: SimulationStats | null) => void;
+  onVerticalDiscovery: (topics: VerticalStatusTopic[]) => void;
+  onVerticalStatus: (id: string, status: VerticalStatus | null) => void;
 };
 
 export type RosbridgeConnection = {
   disconnect: () => void;
   publishMission: (vehicleId: string, text: string) => void;
+  publishStop: (vehicleId: string) => void;
   callService: (service: string, type: string, args: Record<string, number>) => Promise<unknown>;
 };
 
@@ -60,6 +97,9 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
   };
   const publishers = new Set<string>();
   const subscriptions = new Map<string, string>();
+  const innerLoopSubscriptions = new Map<string, InnerLoopTopic>();
+  const verticalSubscriptions = new Map<string, string>();
+  let simulationStatsSubscribed = false;
 
   const clearTimers = () => {
     clearTimeout(connectTimer);
@@ -131,7 +171,44 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
           return;
         }
         callbacks.onWarning(null);
+        const statsAvailable = hasSimulationStatsTopic(message.values);
+        if (statsAvailable && !simulationStatsSubscribed) {
+          simulationStatsSubscribed = true;
+          send({ op: 'subscribe', id: 'simulation-stats', topic: SIMULATION_STATS_TOPIC, type: SIMULATION_STATS_TYPE, compression: 'none', throttle_rate: 1000, queue_length: 1 });
+        } else if (!statsAvailable && simulationStatsSubscribed) {
+          simulationStatsSubscribed = false;
+          send({ op: 'unsubscribe', id: 'simulation-stats', topic: SIMULATION_STATS_TOPIC });
+          callbacks.onSimulationStats(null);
+        }
         callbacks.onDiscovery(topics);
+        const verticalTopics = verticalStatusTopics(message.values, new Set(topics.map(({ id }) => id)));
+        callbacks.onVerticalDiscovery(verticalTopics);
+        const verticalVisible = new Set(verticalTopics.map(({ topic }) => topic));
+        for (const topic of verticalSubscriptions.keys()) {
+          if (!verticalVisible.has(topic)) {
+            send({ op: 'unsubscribe', id: `vertical:${topic}`, topic });
+            verticalSubscriptions.delete(topic);
+          }
+        }
+        for (const { id, topic } of verticalTopics) {
+          if (verticalSubscriptions.has(topic)) continue;
+          verticalSubscriptions.set(topic, id);
+          send({ op: 'subscribe', id: `vertical:${topic}`, topic, type: VERTICAL_STATUS_TYPE, compression: 'none', throttle_rate: 100, queue_length: 1 });
+        }
+        const innerTopics = innerLoopTopics(message.values, topics);
+        callbacks.onInnerLoopDiscovery(innerTopics);
+        const innerVisible = new Map(innerTopics.map((topic) => [topic.topic, topic]));
+        for (const [topic, previous] of innerLoopSubscriptions) {
+          if (innerVisible.get(topic)?.type !== previous.type) {
+            send({ op: 'unsubscribe', id: `inner:${topic}`, topic });
+            innerLoopSubscriptions.delete(topic);
+          }
+        }
+        for (const entry of innerTopics) {
+          if (innerLoopSubscriptions.has(entry.topic)) continue;
+          innerLoopSubscriptions.set(entry.topic, entry);
+          send({ op: 'subscribe', id: `inner:${entry.topic}`, topic: entry.topic, type: entry.type, compression: 'none', throttle_rate: 100, queue_length: 1 });
+        }
         const visible = new Set(topics.map(({ topic }) => topic));
         for (const topic of subscriptions.keys()) {
           if (!visible.has(topic)) {
@@ -145,6 +222,32 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
           send({ op: 'subscribe', id: `nav:${topic}`, topic, type: NAVIGATION_TYPE, compression: 'none', throttle_rate: 100, queue_length: 1 });
         }
       } else if (message.op === 'publish' && typeof message.topic === 'string') {
+        const verticalId = verticalSubscriptions.get(message.topic);
+        if (verticalId) {
+          const status = parseVerticalStatus(message.msg);
+          if (status) callbacks.onVerticalStatus(verticalId, status);
+          else callbacks.onWarning(`Ignored invalid vertical-manager status from ${verticalId}.`);
+          return;
+        }
+        if (message.topic === SIMULATION_STATS_TOPIC && simulationStatsSubscribed) {
+          const stats = parseSimulationStats(message.msg);
+          if (stats) callbacks.onSimulationStats(stats);
+          else callbacks.onWarning('Ignored invalid simulation performance data.');
+          return;
+        }
+        const innerTopic = innerLoopSubscriptions.get(message.topic);
+        if (innerTopic) {
+          if (innerTopic.kind === 'status') {
+            const status = parseInnerLoopStatus(message.msg);
+            if (status) callbacks.onInnerLoopStatus(innerTopic.id, status);
+            else callbacks.onWarning(`Ignored invalid inner-loop status from ${innerTopic.id}.`);
+          } else {
+            const values = parseReference(innerTopic.kind, message.msg);
+            if (values) callbacks.onReference(innerTopic.id, values);
+            else callbacks.onWarning(`Ignored invalid ${innerTopic.kind} reference from ${innerTopic.id}; keeping its last valid reference.`);
+          }
+          return;
+        }
         const id = subscriptions.get(message.topic);
         if (!id) return;
         const navigation = parseNavigationState(message.msg);
@@ -162,6 +265,14 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
           call.reject(new Error(error));
         } else callbacks.onWarning(error);
         if (typeof message.id === 'string' && message.id.startsWith('nav:')) subscriptions.delete(message.id.slice(4));
+        if (typeof message.id === 'string' && message.id.startsWith('inner:')) innerLoopSubscriptions.delete(message.id.slice(6));
+        if (message.id === 'simulation-stats') { simulationStatsSubscribed = false; callbacks.onSimulationStats(null); }
+        if (typeof message.id === 'string' && message.id.startsWith('vertical:')) {
+          const topic = message.id.slice(9);
+          const id = verticalSubscriptions.get(topic);
+          verticalSubscriptions.delete(topic);
+          if (id) callbacks.onVerticalStatus(id, null);
+        }
       }
     };
 
@@ -172,6 +283,9 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
       if (!active()) return;
       clearTimers();
       subscriptions.clear();
+      innerLoopSubscriptions.clear();
+      verticalSubscriptions.clear();
+      simulationStatsSubscribed = false;
       publishers.clear();
       rejectServiceCalls();
       callbacks.onStatus('disconnected');
@@ -181,6 +295,15 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
 
   connect();
   return {
+    publishStop: (vehicleId) => {
+      if (stopped || !socket || socket.readyState !== WebSocket.OPEN) throw new Error('ROS is disconnected; idle request was not sent.');
+      const topic = `/${vehicleId}/mission_status`;
+      if (!publishers.has(topic)) {
+        socket.send(JSON.stringify({ op: 'advertise', topic, type: 'std_msgs/msg/Int8', latch: false, queue_size: 1 }));
+        publishers.add(topic);
+      }
+      socket.send(JSON.stringify({ op: 'publish', id: `stop-${++sequence}`, topic, msg: { data: 0 }, latch: false }));
+    },
     publishMission: (vehicleId, text) => {
       if (stopped || !socket || socket.readyState !== WebSocket.OPEN) throw new Error('ROS is disconnected; mission was not sent.');
       const topic = `/${vehicleId}/addons/Mission_String`;

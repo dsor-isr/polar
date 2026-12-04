@@ -13,8 +13,8 @@ export function MapLayersPanel({ settings, status, onChange, onRetry, openSeaMap
     <h2 id="map-layers-heading">Map layers</h2>
     <div className="map-base-layer"><label htmlFor="base-map">Base map</label><select id="base-map" value={settings.baseMap} onChange={(event) => {
       const baseMap = event.target.value;
-      if (baseMap === 'satellite' || baseMap === 'osm') onChange({ ...settings, baseMap });
-    }}><option value="satellite">Esri Sattelite</option><option value="osm">OpenStreetMap</option></select></div>
+      if (baseMap === 'satellite' || baseMap === 'osm' || baseMap === 'osm-dark') onChange({ ...settings, baseMap });
+    }}><option value="satellite">Esri Sattelite</option><option value="osm">OpenStreetMap</option><option value="osm-dark">OpenStreetMap (Dark)</option></select></div>
     <label className="map-layer-toggle"><input type="checkbox" checked={settings.bathymetry} onChange={(event) => onChange({ ...settings, bathymetry: event.target.checked })} /><span>EMODnet bathymetry</span></label>
     <label className="map-layer-opacity" htmlFor="bathymetry-opacity">Bathymetry opacity <output>{Math.round(settings.bathymetryOpacity * 100)}%</output></label>
     <input id="bathymetry-opacity" className="map-layer-slider" type="range" min="0" max="100" step="5" disabled={!settings.bathymetry} value={settings.bathymetryOpacity * 100}

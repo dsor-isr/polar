@@ -159,9 +159,9 @@ test('telemetry drags over the map and stays reachable after resizing', async ({
   const grip = (await handle.boundingBox())!;
   const marker = page.getByRole('button', { name: 'Select medusa01 on map' });
   const markerBefore = (await marker.boundingBox())!;
-  await page.mouse.move(grip.x + 30, grip.y + grip.height / 2);
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();
-  await page.mouse.move(grip.x - 170, grip.y + grip.height / 2 + 100, { steps: 10 });
+  await page.mouse.move(grip.x + grip.width / 2 - 200, grip.y + grip.height / 2 + 100, { steps: 10 });
   await page.mouse.up();
   await expect.poll(async () => Math.round((await telemetry.boundingBox())!.x)).toBe(Math.round(before.x - 200));
   await expect.poll(async () => Math.round((await telemetry.boundingBox())!.y)).toBe(Math.round(before.y + 100));

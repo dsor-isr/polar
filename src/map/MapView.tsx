@@ -33,6 +33,9 @@ import { WorkspaceSidebar } from './WorkspaceSidebar';
 import { loadMapLayers, saveMapLayers } from './mapLayers';
 import type { TileLoadStatus, OverpassStatus } from './mapLayers';
 import { useRosVehicles } from '../ros/useRosVehicles';
+import { SimulationStatsReadout } from './SimulationStatsReadout';
+import { DiveDialog } from '../vehicles/DiveDialog';
+import { diveUnavailableReason, showSurfaceAction } from '../vehicles/vehicleVertical';
 
 const INITIAL_CENTER = [-9.14, 38.70];
 const INITIAL_ZOOM = 12;
@@ -98,6 +101,9 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
   const [vehicleSettingsId, setVehicleSettingsId] = useState<string | null>(null);
   const vehicles = useMemo(() => ros.vehicles.map((vehicle) => ({ ...vehicle, color: vehicleSettings[vehicle.id]?.color ?? vehicle.color })), [ros.vehicles, vehicleSettings]);
   const settingsVehicle = vehicles.find((vehicle) => vehicle.id === vehicleSettingsId);
+  const [diveVehicleId, setDiveVehicleId] = useState<string | null>(null);
+  const diveVehicle = vehicles.find((vehicle) => vehicle.id === diveVehicleId);
+  useEffect(() => { if (diveVehicleId && !diveVehicle) setDiveVehicleId(null); }, [diveVehicleId, diveVehicle]);
   const targetRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<Map | null>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
@@ -270,7 +276,7 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
           overpassStatus={overpassStatus} onRetryOverpass={() => setOverpassRetry((count) => count + 1)} onInspectMarkers={() => setInspectMarkers((count) => count + 1)} />
       </WorkspaceSidebar>
       <button type="button" className={`sidebar-handle${isSidebarOpen ? ' is-open' : ''}`} aria-label={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'} title={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'} aria-expanded={isSidebarOpen} aria-controls="workspace-sidebar" onClick={() => setIsSidebarOpen(!isSidebarOpen)}><span aria-hidden="true">{isSidebarOpen ? '«' : '»'}</span></button>
-      <section className={`map-workspace${measureEnabled ? ' is-measuring' : ''}`} aria-label="Map workspace">
+      <section className={`map-workspace${measureEnabled ? ' is-measuring' : ''}`} data-base-map={mapLayers.baseMap} aria-label="Map workspace">
         <div ref={targetRef} className="map" tabIndex={0} role="region" onContextMenu={(event) => {
           event.preventDefault();
           if (measureEnabled || missionEnabled || !map || !selectedVehicleId) return;
@@ -305,15 +311,27 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
         </div>}
         {telemetryWindows.map((window) => {
           const vehicle = vehicles.find((entry) => entry.id === window.vehicleId);
-          return vehicle && <VehicleTelemetry key={vehicle.id} vehicle={vehicle} status={vehicleStatus(vehicle, ros.status === 'connected', ros.now)}
+          const surfaceAction = showSurfaceAction(vehicle?.verticalStatus ?? null);
+          const diveDisabledReason = ros.verticalPending.has(window.vehicleId) ? 'Waiting for vertical command acknowledgement.'
+            : surfaceAction ? (ros.status === 'connected' ? null : 'Connect to ROS before surfacing.')
+              : vehicle ? diveUnavailableReason(vehicle, ros.status === 'connected', ros.now) : 'Vehicle unavailable.';
+          return vehicle && <VehicleTelemetry key={vehicle.id} vehicle={vehicle} status={vehicleStatus(vehicle, ros.status === 'connected', ros.now)} now={ros.now}
             pinned={window.pinned} initialOffset={window.initialOffset} zIndex={window.zIndex}
             onFocus={() => focusTelemetry(vehicle.id)}
+            onOpenSettings={() => setVehicleSettingsId(vehicle.id)}
+            onStop={() => ros.stopVehicle(vehicle.id)} canStop={ros.status === 'connected'}
+            surfaceAction={surfaceAction} diveDisabledReason={diveDisabledReason}
+            onDive={() => { if (surfaceAction) void ros.requestVertical(vehicle.id, { kind: 'surface' }); else setDiveVehicleId(vehicle.id); }}
             onTogglePin={() => setTelemetryWindows((current) => current.map((entry) => entry.vehicleId === vehicle.id ? { ...entry, pinned: !entry.pinned } : entry))}
             onClose={() => { setTelemetryWindows((current) => current.filter((entry) => entry.vehicleId !== vehicle.id)); targetRef.current?.focus(); }} />;
         })}
       </section>
       <LogbookWindow open={logbookOpen} onClose={closeLogbook} />
       </div>
+
+      {diveVehicle && <DiveDialog key={diveVehicle.id} vehicleName={diveVehicle.name}
+        disabledReason={diveUnavailableReason(diveVehicle, ros.status === 'connected', ros.now)}
+        onClose={() => setDiveVehicleId(null)} onConfirm={(command) => ros.requestVertical(diveVehicle.id, command)} />}
 
       {settingsVehicle && <VehicleSettingsWindow key={settingsVehicle.id} vehicle={settingsVehicle} onClose={() => setVehicleSettingsId(null)} onSave={(next) => {
         const updated = { ...vehicleSettings, [settingsVehicle.id]: next };
@@ -333,7 +351,7 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
         <div className="coordinate-source"><span className="status-dot" /><span>{positionSource}</span></div>
         <div className="coordinate-group"><span className="eyebrow">LAT / LON</span><output data-testid="latlon">{formatDegrees(position[1], 'latitude')}<span className="coordinate-separator">/</span>{formatDegrees(normalizeLongitude(position[0]), 'longitude')}</output></div>
         <div className="coordinate-group"><span className="eyebrow">UTM · WGS 84</span><output data-testid="utm">{utm ? <><span className="utm-zone">{utm.zone}{utm.hemisphere}</span> {utm.eastingM.toFixed(1)} E <span className="coordinate-separator">/</span>{utm.northingM.toFixed(1)} N <span className="unit">m</span></> : 'Unavailable outside 80°S–84°N'}</output></div>
-        <div className="interaction-hint">Left / middle drag to pan <span>·</span> Scroll to zoom</div>
+        {ros.simulationStats ? <SimulationStatsReadout sample={ros.simulationStats} now={ros.now} /> : <div className="interaction-hint">Left / middle drag to pan <span>·</span> Scroll to zoom</div>}
       </footer>
     </main>
   );

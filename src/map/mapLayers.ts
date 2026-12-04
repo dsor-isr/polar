@@ -1,4 +1,4 @@
-export type BaseMapKind = 'satellite' | 'osm';
+export type BaseMapKind = 'satellite' | 'osm' | 'osm-dark';
 export type MapLayerSettings = { baseMap: BaseMapKind; bathymetry: boolean; bathymetryOpacity: number; expoBathymetry: boolean; openSeaMap: boolean; overpass: boolean };
 export type TileLoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type OverpassStatus = { state: 'idle' | 'loading' | 'ready' | 'error' | 'zoom'; count: number; message?: string };
@@ -9,7 +9,7 @@ export function loadMapLayers(): MapLayerSettings {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
     if (typeof value !== 'object' || value === null) return defaults;
-    if ('baseMap' in value && (value.baseMap === 'satellite' || value.baseMap === 'osm')) defaults.baseMap = value.baseMap;
+    if ('baseMap' in value && (value.baseMap === 'satellite' || value.baseMap === 'osm' || value.baseMap === 'osm-dark')) defaults.baseMap = value.baseMap;
     if ('bathymetry' in value && typeof value.bathymetry === 'boolean') defaults.bathymetry = value.bathymetry;
     if ('expoBathymetry' in value && typeof value.expoBathymetry === 'boolean') defaults.expoBathymetry = value.expoBathymetry;
     if ('openSeaMap' in value && typeof value.openSeaMap === 'boolean') defaults.openSeaMap = value.openSeaMap;

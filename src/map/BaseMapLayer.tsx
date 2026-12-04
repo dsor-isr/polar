@@ -13,7 +13,7 @@ export function BaseMapLayer({ map, baseMap }: { map: Map; baseMap: BaseMapKind 
   const [errors, setErrors] = useState({ satellite: false, osm: false });
 
   useEffect(() => {
-    // Retain both sources so switching maps can reuse their cached tiles.
+    // Both OSM appearances share their source and cached tiles.
     const satellite = new XYZ({
       url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       maxZoom: 19,
@@ -24,9 +24,10 @@ export function BaseMapLayer({ map, baseMap }: { map: Map; baseMap: BaseMapKind 
     const satelliteError = () => setErrors((current) => ({ ...current, satellite: true }));
     const osmError = () => setErrors((current) => ({ ...current, osm: true }));
     satellite.on('tileloaderror', satelliteError); osm.on('tileloaderror', osmError);
-    const sources = { satellite, osm };
+    const sources = { satellite, osm, 'osm-dark': osm };
     sourcesRef.current = sources;
-    const layer = new TileLayer({ source: sources[baseMapRef.current], zIndex: 0 });
+    // A dedicated canvas keeps dark-mode filtering off every other map layer.
+    const layer = new TileLayer({ source: sources[baseMapRef.current], zIndex: 0, className: 'ol-layer base-map-layer' });
     layerRef.current = layer;
     map.getLayers().insertAt(0, layer);
     return () => {
@@ -41,9 +42,10 @@ export function BaseMapLayer({ map, baseMap }: { map: Map; baseMap: BaseMapKind 
     if (source) layerRef.current?.setSource(source);
   }, [map, baseMap]);
 
-  if (!errors[baseMap]) return null;
+  const errorSource = baseMap === 'osm-dark' ? 'osm' : baseMap;
+  if (!errors[errorSource]) return null;
   return <div className="imagery-error" role="status">Some {baseMap === 'satellite' ? 'satellite' : 'OpenStreetMap'} tiles could not load. Check your internet connection. <button onClick={() => {
-    setErrors((current) => ({ ...current, [baseMap]: false }));
+    setErrors((current) => ({ ...current, [errorSource]: false }));
     sourcesRef.current?.[baseMap].refresh();
   }}>Retry</button></div>;
 }

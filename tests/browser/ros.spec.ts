@@ -85,7 +85,7 @@ test('ROS discovers topics, updates telemetry and markers, marks stale, and reco
   await expect(marker).toBeVisible();
   await marker.click();
   const telemetry = page.getByRole('region', { name: 'Telemetry for myellow0', exact: true });
-  await expect(telemetry).toContainText('ROS · Live');
+  await expect(telemetry.getByRole('img', { name: 'Vehicle telemetry · Live', exact: true })).toBeVisible();
   await expect(telemetry.getByRole('region', { name: 'Overview', exact: true })).toContainText('2.50 m/s');
   const before = (await marker.boundingBox())!;
   navigation.global_position.longitude += 0.02;
@@ -94,11 +94,19 @@ test('ROS discovers topics, updates telemetry and markers, marks stale, and reco
   await expect.poll(async () => (await marker.boundingBox())!.x).toBeGreaterThan(before.x + 20);
   await expect(marker.locator('svg')).toHaveAttribute('style', 'transform: rotate(180deg);');
 
+  const connectionsBeforePause = connections;
   server!.send(JSON.stringify({ op: 'publish', topic: TOPIC, msg: { global_position: { latitude: 99 } } }));
   await expect(page.getByRole('alert')).toContainText('Ignored invalid navigation');
   await expect(telemetry).toContainText('2.50 m/s');
   await expect(list.getByRole('button', { name: /^myellow0\b/ })).toContainText('Stale', { timeout: 8000 });
   await expect(marker).toContainText('Stale');
+  await expect(telemetry.getByRole('img', { name: 'Vehicle telemetry · Stale', exact: true })).toHaveCSS('color', 'rgb(240, 149, 141)');
+  await expect(page.getByRole('status', { name: 'ROS connection status' })).toContainText('ROS connected');
+  await telemetry.screenshot({ path: '/tmp/polar-vehicle-telemetry-stale.png' });
+  // Publishing can resume on the same bridge connection after a quiet period.
+  server!.send(JSON.stringify({ op: 'publish', topic: TOPIC, msg: navigation }));
+  await expect(telemetry.getByRole('img', { name: 'Vehicle telemetry · Live', exact: true })).toHaveCSS('color', 'rgb(165, 226, 198)');
+  expect(connections).toBe(connectionsBeforePause);
 
   topics = [TOPIC, '/mvector1/nav/filter/state'];
   types = [TYPE, TYPE];
@@ -107,16 +115,18 @@ test('ROS discovers topics, updates telemetry and markers, marks stale, and reco
   types = [TYPE];
   await expect(list.getByRole('button', { name: /^myellow0\b/ })).toContainText('Unavailable', { timeout: 5000 });
   await expect.poll(() => operations.some((message) => message.op === 'unsubscribe' && message.topic === TOPIC)).toBe(true);
+  await expect(telemetry.getByRole('img', { name: 'Vehicle telemetry · Unavailable', exact: true })).toHaveCSS('color', 'rgb(240, 149, 141)');
   await expect(marker).toBeVisible();
 
   topics = [TOPIC];
   types = [TYPE];
   server!.close({ code: 1011, reason: 'Test interruption' });
   await expect(page.getByRole('status', { name: 'ROS connection status' })).toContainText('disconnected');
-  await expect.poll(() => connections, { timeout: 6000 }).toBeGreaterThan(1);
+  await expect(telemetry.getByRole('img', { name: 'Vehicle telemetry · Unavailable', exact: true })).toHaveCSS('color', 'rgb(240, 149, 141)');
+  await expect.poll(() => connections, { timeout: 6000 }).toBeGreaterThan(connectionsBeforePause);
   await expect.poll(() => operations.filter((message) => message.op === 'subscribe' && message.topic === TOPIC).length).toBe(2);
   server!.send(JSON.stringify({ op: 'publish', topic: TOPIC, msg: navigation }));
-  await expect(telemetry).toContainText('ROS · Live');
+  await expect(telemetry.getByRole('img', { name: 'Vehicle telemetry · Live', exact: true })).toBeVisible();
   expect(operations.every((message) => ['call_service', 'subscribe', 'unsubscribe'].includes(String(message.op)))).toBe(true);
   await page.screenshot({ path: '/tmp/polar-ros-connected.png' });
   await page.routeWebSocket('ws://127.0.0.1:9092', (socket) => {
@@ -218,8 +228,8 @@ test('unavailable navigation quantities show dashes and recover on later updates
   const marker = page.getByRole('button', { name: 'Select myellow0 on map' });
   await marker.click();
   const telemetry = page.getByRole('region', { name: 'Telemetry for myellow0', exact: true });
-  const value = (label: string) => telemetry.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
-  await expect(telemetry).toContainText('ROS · Live');
+  const value = (label: string) => telemetry.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd > span').first();
+  await expect(telemetry.getByRole('img', { name: 'Vehicle telemetry · Live', exact: true })).toBeVisible();
   await expect(value('Depth')).toHaveText('-');
   await expect(value('Heading · true')).toHaveText('-');
   await expect(value('Thruster 1')).toHaveText('-');
