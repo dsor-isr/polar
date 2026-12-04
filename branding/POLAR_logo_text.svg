@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="688" height="124" viewBox="0 0 688 124" role="img" aria-labelledby="title desc">
+  <title id="title">POLAR logo with wordmark</title>
+  <desc id="desc">Polar bear symbol and the angular D2 POLAR wordmark side by side, without any dividing bar; transparent background.</desc>
+  <g transform="translate(0,0) scale(0.37)"><g id="polar-bear">
+  <path id="bear-silhouette" d="M 156,304 L 168,316 L 173,317 L 217,316 L 228,305 L 193,293 Z M 10,48 L 30,103 L 33,52 L 48,34 L 92,52 L 49,87 L 37,116 L 20,170 L 118,268 L 128,274 L 148,296 L 185,283 L 185,273 L 165,265 L 154,247 L 161,233 L 166,231 L 220,231 L 226,234 L 231,245 L 219,265 L 199,274 L 199,282 L 237,296 L 259,272 L 274,261 L 364,170 L 336,88 L 292,53 L 295,50 L 335,34 L 350,51 L 354,104 L 373,48 L 342,7 L 308,7 L 260,30 L 193,19 L 124,30 L 76,7 L 42,7 Z M 289,123 L 263,158 L 247,165 L 244,201 L 226,153 Z M 95,123 L 158,153 L 141,201 L 138,165 L 122,158 Z" fill="white" fill-rule="evenodd"/>
+  <path id="left-facet" d="M 21,171 L 57,171 L 93,190 L 130,276 L 118,268 Z" fill="#858585"/>
+  <path id="right-facet" d="M 363,171 L 327,171 L 292,189 L 254,277 L 278,257 Z" fill="#858585"/>
+</g></g>
+<g transform="translate(157,13) scale(1.10)"><g id="polar-wordmark"><path d="M 363,70 L 381,70 L 401,32 L 405,27 L 438,27 L 440,29 L 433,39 L 419,39 L 411,41 L 405,45 L 399,52 L 412,52 L 422,70 L 443,70 L 433,53 L 452,42 L 462,23 L 462,21 L 456,14 L 392,14 L 381,37 L 379,39 Z M 350,14 L 323,14 L 265,70 L 287,70 L 292,64 L 331,27 L 333,36 L 334,70 L 353,70 L 353,54 L 352,53 Z M 239,14 L 221,14 L 191,70 L 243,70 L 259,56 L 219,56 L 218,55 Z M 196,24 L 188,14 L 138,14 L 118,27 L 103,57 L 103,59 L 112,70 L 162,70 L 176,62 L 182,57 L 197,28 Z M 124,52 L 134,33 L 142,27 L 172,27 L 176,32 L 166,52 L 160,56 L 127,56 Z M 7,70 L 25,70 L 35,52 L 79,52 L 95,43 L 106,22 L 99,14 L 37,14 L 12,59 Z M 42,38 L 46,30 L 49,27 L 82,27 L 84,29 L 80,37 L 77,39 L 43,39 Z" fill="white" fill-rule="evenodd"/></g></g>
+</svg>

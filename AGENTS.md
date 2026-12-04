@@ -1,6 +1,6 @@
-# Apollo
+# Polar
 
-Apollo is a marine robotics ground control station replacing legacy Ponte.
+Polar is a marine robotics ground control station replacing legacy Ponte.
 Read `docs/project.md` for requirements, architecture decisions, and open questions.
 
 ## Coding standards
@@ -32,7 +32,7 @@ Read `docs/project.md` for requirements, architecture decisions, and open questi
 
 ## Verification and commands
 
-- From the Apollo root: `npm install`, `npm run dev`, `npm run build`, `npm test`, and `npm run test:e2e`. No lint command is configured yet.
+- From the Polar root: `npm install`, `npm run dev`, `npm run build`, `npm test`, and `npm run test:e2e`. No lint command is configured yet.
 - Browser tests use system Chromium (`/usr/bin/chromium`); set `CHROMIUM_PATH` for another installation. Imagery checks require internet access.
 - Run the checks relevant to each change. Test meaningful behavior, especially data conversion, freshness, and command handling; avoid tests that merely mirror implementation.
 - For UI changes, inspect the running interface when browser tooling is available. Report what was verified and any remaining limitations.

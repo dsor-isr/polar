@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page, WebSocketRoute } from '@playwright/test';
 import { testVehicles } from '../fixtures/vehicles';
-import { toUtm } from '../../src/coordinates';
+import { toUtm } from '../../src/map/coordinates';
 
 type Request = { op: string; id: string; service: string; args: Record<string, number>; type: string };
 async function setup(page: Page, respond: (socket: WebSocketRoute, request: Request) => void) {
@@ -29,7 +29,7 @@ async function setup(page: Page, respond: (socket: WebSocketRoute, request: Requ
 }
 async function select(page: Page, name = 'myellow0') {
   await page.getByRole('button', { name: 'Open sidebar' }).click();
-  await page.getByRole('complementary', { name: 'ROS vehicles' }).getByRole('button', { name: new RegExp(`${name} Live`) }).click();
+  await page.getByRole('complementary', { name: 'Workspace sidebar' }).getByRole('button', { name: new RegExp(`${name} Live`) }).click();
   await page.getByRole('button', { name: 'Close sidebar' }).click();
   await page.waitForTimeout(350); // Camera animation from selecting in the list.
 }
@@ -54,7 +54,7 @@ test('right-click commands address only the selected vehicle and use the clicked
   const latitude = Number(coordinates[1]) * (coordinates[2] === 'S' ? -1 : 1);
   const longitude = Number(coordinates[3]) * (coordinates[4] === 'W' ? -1 : 1);
   const expected = toUtm(longitude, latitude)!;
-  await page.screenshot({ path: '/tmp/apollo-waypoint-menu.png' });
+  await page.screenshot({ path: '/tmp/polar-waypoint-menu.png' });
   await menu.getByRole('menuitem', { name: 'Go here', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'mred1: waypoint accepted.' })).toBeVisible();
   expect(peer.calls).toHaveLength(1);
@@ -73,6 +73,7 @@ test('right-click commands address only the selected vehicle and use the clicked
   await openMenu(page);
   await expect(page.getByRole('menu')).toHaveCount(0); // Empty left click cleared selection.
   expect(peer.calls).toHaveLength(1);
+  await expect(page.locator('.command-notice')).toHaveCount(0, { timeout: 6500 });
 });
 
 test('service rejection is shown and stale navigation cannot send waypoints', async ({ page }) => {
@@ -145,7 +146,7 @@ test('accepted waypoints show independent vehicle-colored crosses and rejected r
   const secondColor = await page.getByRole('button', { name: 'Select mred1 on map' }).evaluate((element) => getComputedStyle(element).color);
   await expect(second).toHaveCSS('color', secondColor);
   expect(secondColor).not.toBe(firstColor);
-  await page.screenshot({ path: '/tmp/apollo-waypoint-crosses.png' });
+  await page.screenshot({ path: '/tmp/polar-waypoint-crosses.png' });
 
   // Markers stay on geographic targets when the map is moved and selection is cleared.
   await page.locator('.map').click({ position: { x: 400, y: 100 } });

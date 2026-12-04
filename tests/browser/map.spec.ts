@@ -11,10 +11,10 @@ test('satellite map supports coordinate readout, wheel zoom and both drag button
   const tileResponse = page.waitForResponse((response) => response.url().startsWith(IMAGERY_URL) && response.ok());
   await page.goto('/');
   await tileResponse;
-  await expect(page.getByRole('heading', { name: 'apollo' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Polar' })).toBeVisible();
   await expect(page.getByTestId('utm')).toContainText('29N');
   await expect(page.locator('.coordinate-grid text').first()).toBeVisible();
-  const map = page.getByRole('region', { name: /^Interactive satellite map/ });
+  const map = page.getByRole('region', { name: /^Interactive map/ });
   const bounds = (await map.boundingBox())!;
   const x = bounds.x + bounds.width / 2;
   const y = bounds.y + bounds.height / 2;
@@ -45,7 +45,7 @@ test('satellite map supports coordinate readout, wheel zoom and both drag button
   await expect(page.getByRole('group', { name: 'Map controls' })).toHaveCount(0);
   await expect(page.getByText('BASEMAP', { exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
-  await page.screenshot({ path: '/tmp/apollo-map-desktop.png' });
+  await page.screenshot({ path: '/tmp/polar-map-desktop.png' });
 });
 
 test('small screens keep map and coordinates usable', async ({ page }) => {
@@ -58,7 +58,7 @@ test('small screens keep map and coordinates usable', async ({ page }) => {
   await expect(page.getByTestId('utm')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: '/tmp/apollo-map-mobile.png' });
+  await page.screenshot({ path: '/tmp/polar-map-mobile.png' });
 });
 
 test('failed imagery requests show a retry message', async ({ page }) => {
@@ -75,7 +75,7 @@ test('close zoom loads detail through level 19 and enlarges it through level 24'
   });
   await page.goto('/');
   // Inspect detail on land rather than the river at the initial map center.
-  await page.getByRole('region', { name: /^Interactive satellite map/ }).focus();
+  await page.getByRole('region', { name: /^Interactive map/ }).focus();
   for (let step = 0; step < 2; step++) {
     await page.keyboard.press('ArrowUp');
     await page.waitForTimeout(250);
@@ -107,6 +107,6 @@ test('close zoom loads detail through level 19 and enlarges it through level 24'
   await page.mouse.wheel(0, -400);
   await page.waitForTimeout(350);
   await expect(scale).toHaveText(maximumScale);
-  await page.screenshot({ path: '/tmp/apollo-map-close-zoom.png' });
+  await page.screenshot({ path: '/tmp/polar-map-close-zoom.png' });
   await expect(page.locator('.imagery-error')).not.toBeVisible();
 });

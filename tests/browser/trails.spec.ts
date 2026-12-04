@@ -69,7 +69,7 @@ test('ROS trails draw, keep recording while hidden, survive reload, and clear in
   await expect.poll(() => savedTrailPointCount(page, 'myellow0')).toBe(5); // Saved history plus a new segment anchor.
   await expect(page.locator('.vehicle-trail-myellow0 canvas')).toBeVisible();
   await page.waitForTimeout(220);
-  await page.screenshot({ path: '/tmp/apollo-vehicle-trails.png' });
+  await page.screenshot({ path: '/tmp/polar-vehicle-trails.png' });
   await trail.getByRole('button', { name: 'Clear trail', exact: true }).click();
   await expect.poll(() => savedTrailPointCount(page, 'myellow0')).toBe(0);
   await expect(other.getByRole('button', { name: 'Clear trail' })).toBeEnabled();
@@ -129,4 +129,74 @@ test('unavailable browser persistence is reported while recording continues in m
   await expect(page.getByRole('button', { name: 'Select medusa01 on map' })).toBeVisible();
   await trail.getByRole('button', { name: 'Clear trail', exact: true }).click();
   await expect(trail.getByRole('button', { name: 'Clear trail' })).toBeDisabled();
+});
+
+function trailCoverageFrames(page: import('@playwright/test').Page, durationMs: number) {
+  return page.evaluate((duration) => new Promise<boolean[]>((resolve) => {
+    const samples: boolean[] = [];
+    const started = performance.now();
+    const frame = () => {
+      const canvas = document.querySelector<HTMLCanvasElement>('.vehicle-trail-myellow0 canvas');
+      const map = document.querySelector('.map');
+      if (!canvas || !map) samples.push(false);
+      else {
+        const bounds = canvas.getBoundingClientRect(), viewport = map.getBoundingClientRect();
+        const row = Math.round((viewport.top + viewport.height / 2 - bounds.top) / bounds.height * canvas.height);
+        const visible = [viewport.left + 20, viewport.right - 20].every((screenX) => {
+          const column = Math.round((screenX - bounds.left) / bounds.width * canvas.width);
+          const data = canvas.getContext('2d')!.getImageData(column - 2, row - 4, 5, 9).data;
+          return data.some((value, index) => index % 4 === 3 && value > 0);
+        });
+        samples.push(visible);
+      }
+      if (performance.now() - started < duration) requestAnimationFrame(frame);
+      else resolve(samples);
+    };
+    requestAnimationFrame(frame);
+  }), durationMs);
+}
+
+test('newly exposed trail stays drawn throughout zoom animations and panning', async ({ page }) => {
+  let discovered = false;
+  await page.routeWebSocket('ws://127.0.0.1:9090', (socket) => socket.onMessage((raw) => {
+    const request = JSON.parse(raw.toString());
+    if (request.op === 'call_service') socket.send(JSON.stringify({ op: 'service_response', id: request.id, result: true,
+      values: { topics: discovered ? ['/myellow0/nav/filter/state'] : [], types: discovered ? ['farol2_interfaces/msg/NavigationState'] : [] } }));
+  }));
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('polar-trails');
+      request.onupgradeneeded = () => request.result.createObjectStore('trails');
+      request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
+    });
+    // A long, already-recorded horizontal trail extends past both edges of the view.
+    const points = Array.from({ length: 1001 }, (_, i) => ({ longitude: -10.2 + i * 0.0021, latitude: 38.7, depthM: 0,
+      altitudeWgs84M: 0, localAltitudeM: 0, localDatum: '', frameId: '', stamp: { sec: i + 1, nanosec: 0 }, receivedAtMs: i * 1000, startsSegment: i === 0 }));
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction('trails', 'readwrite');
+      transaction.objectStore('trails').put({ points, hidden: false, discardedPoints: 0 }, JSON.stringify(['ws://127.0.0.1:9090/', 'myellow0']));
+      transaction.oncomplete = () => resolve(); transaction.onerror = () => reject(transaction.error);
+    });
+    db.close();
+  });
+  discovered = true;
+  await page.reload();
+  await expect(page.locator('.vehicle-trail-myellow0 canvas')).toBeVisible();
+  await expect.poll(async () => (await trailCoverageFrames(page, 20)).every(Boolean)).toBe(true);
+  const bounds = (await page.locator('.map').boundingBox())!;
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  for (const delta of [400, -400, 400]) {
+    const recording = trailCoverageFrames(page, 550);
+    await page.mouse.wheel(0, delta);
+    const samples = await recording;
+    expect(samples.length).toBeGreaterThan(3);
+    expect(samples.every(Boolean), 'Trail must cover newly visible map edges during every zoom frame').toBe(true);
+  }
+  const recording = trailCoverageFrames(page, 550);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(bounds.x + bounds.width / 2 + 250, bounds.y + bounds.height / 2, { steps: 25 });
+  await page.mouse.up({ button: 'middle' });
+  expect((await recording).every(Boolean), 'Trail must remain drawn while panning exposes more history').toBe(true);
+  await page.screenshot({ path: '/tmp/polar-trail-continuous-rendering.png' });
 });

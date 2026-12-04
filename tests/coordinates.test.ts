@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { gridStep, normalizeLongitude, toUtm } from '../src/coordinates.ts';
+import { gridStep, normalizeLongitude, toUtm } from '../src/map/coordinates.ts';
 
 test('UTM central meridian at the equator has 500,000 m easting', () => {
   const result = toUtm(3, 0)!;

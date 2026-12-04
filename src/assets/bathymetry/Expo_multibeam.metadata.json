@@ -1,0 +1,33 @@
+{
+  "source": "ponte/bathymetry_files/Expo_multibeam.asc",
+  "source_sha256": "a128999d32b270e944ca38cd95d7db0dd4d59bfe977cece422868f14c494ffd1",
+  "output": "Expo_multibeam.tif",
+  "format": "Cloud Optimized GeoTIFF",
+  "horizontal_crs": {
+    "epsg": 32629,
+    "name": "WGS84 / UTM zone 29N",
+    "status": "assumed from legacy Ponte EXPO scenario; verify alignment"
+  },
+  "vertical_datum": "Unknown; original Z sign and values preserved, without tidal or vertical correction",
+  "vertical_units": "metres (assumed, not declared in source)",
+  "grid_spacing_metres": 0.5,
+  "width": 493,
+  "height": 798,
+  "extent_utm_metres": [
+    491766.5,
+    4290521.0,
+    492013.0,
+    4290920.0
+  ],
+  "source_samples": 279781,
+  "missing_cells": 113633,
+  "nodata": -9999.0,
+  "data_type": "Float32",
+  "z_range": [
+    -2.66,
+    0.86
+  ],
+  "interpolation": "None; cell centres match original XY samples. Overview resampling uses nearest neighbour.",
+  "maximum_float32_rounding_error": 1.1444091807533141e-07,
+  "verification": "Reopened output: all sample values, missing cells, CRS, geotransform and COG layout verified."
+}

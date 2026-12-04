@@ -25,7 +25,7 @@ test('settings validate, cancel, persist, and move endpoint controls out of the 
   await dialog.getByRole('button', { name: 'Save settings' }).click();
   await expect(dialog.getByRole('alert')).toContainText('ws:// or wss://');
   await dialog.getByLabel('Rosbridge URL', { exact: true }).fill('ws://127.0.0.1:9090');
-  await page.screenshot({ path: '/tmp/apollo-settings.png' });
+  await page.screenshot({ path: '/tmp/polar-settings.png' });
   await dialog.getByRole('button', { name: 'Save settings' }).click();
   await expect(dialog).toHaveCount(0);
   await page.reload();
@@ -51,7 +51,7 @@ test('changing buffer size trims existing history without reconnecting ROS', asy
   // Seed a previously recorded trail, then restore it through the normal startup path.
   await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('apollo-trails', 1);
+      const request = indexedDB.open('polar-trails');
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });

@@ -5,7 +5,7 @@ export async function savedTrailPointCount(page: Page, vehicleId: string) {
   return page.evaluate(async (id) => {
     window.dispatchEvent(new Event('pagehide')); // Exercise the normal save-on-leave path.
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('apollo-trails', 1);
+      const request = indexedDB.open('polar-trails');
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });

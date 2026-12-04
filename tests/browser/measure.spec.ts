@@ -27,7 +27,7 @@ test('ruler measures during a left drag, snaps with Shift, clears on release, an
   await expect(page.getByTestId('measure-bearing')).toHaveText('135.0°');
   await page.keyboard.up('Shift');
   await expect(page.getByTestId('measure-bearing')).toHaveText('128.7°');
-  await page.screenshot({ path: '/tmp/apollo-measure.png' });
+  await page.screenshot({ path: '/tmp/polar-measure.png' });
   await page.mouse.up();
   await expect(page.getByRole('img', { name: 'Map measurement', exact: true })).toHaveCount(0);
   await expect(tool).toHaveAttribute('aria-pressed', 'true');

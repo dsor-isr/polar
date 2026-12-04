@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { appendTrail, emptyTrail, trailSegments } from '../src/trails.ts';
+import { appendTrail, emptyTrail, trailSegments } from '../src/trails/trails.ts';
 import { testVehicles } from './fixtures/vehicles.ts';
 
 function navigation(timeMs: number, longitude = -9.17) {
@@ -67,4 +67,26 @@ test('unknown timestamps use reception time, and frame/datum changes break the l
   changedFrame.header.frame_id = 'new_navigation_frame';
   trail = appendTrail(trail, changedFrame, 11000, 100);
   assert.equal(trailSegments(trail.points).length, 2);
+});
+
+test('unavailable vertical estimates preserve trails and unavailable positions break them', () => {
+  const state = navigation(10000);
+  state.depth = NaN;
+  state.altitude_wgs84 = NaN;
+  state.altitude_local_datum.altitude = NaN;
+  let trail = appendTrail(emptyTrail(), state, 10000, 100);
+  assert.equal(trail.points.length, 1);
+  assert.ok(Number.isNaN(trail.points[0].depthM));
+  state.header.stamp.sec++;
+  trail = appendTrail(trail, state, 11000, 100);
+  assert.equal(trail.points.length, 1);
+  state.global_position.latitude = NaN;
+  trail = appendTrail(trail, state, 12000, 100);
+  assert.equal(trail.points.length, 1);
+  assert.equal(trail.pendingBreak, true);
+  state.global_position.latitude = testVehicles[0].navigation!.global_position.latitude;
+  state.header.stamp.sec += 2;
+  trail = appendTrail(trail, state, 13000, 100);
+  assert.equal(trail.points.length, 2);
+  assert.equal(trail.points[1].startsSegment, true);
 });

@@ -1,7 +1,7 @@
-import { toUtm } from '../../src/coordinates';
-import type { Vehicle } from '../../src/vehicles';
-import type { NavigationState } from '../../src/navigation';
-import { emptyTrail } from '../../src/trails';
+import { toUtm } from '../../src/map/coordinates';
+import type { Vehicle } from '../../src/vehicles/vehicles';
+import type { NavigationState } from '../../src/vehicles/navigation';
+import { emptyTrail } from '../../src/trails/trails';
 
 const sampleTimeMs = Date.now();
 

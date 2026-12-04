@@ -1,8 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { fromLonLat } from 'ol/proj.js';
-import { measure } from '../src/measurement.ts';
-import type { MapPoint } from '../src/measurement.ts';
+import { measure } from '../src/measurement/measurement.ts';
+import type { MapPoint } from '../src/measurement/measurement.ts';
 
 test('ruler reports clockwise bearings from north and ground meters', () => {
   const start = fromLonLat([0, 0]) as MapPoint;

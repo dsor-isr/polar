@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { testVehicles } from '../fixtures/vehicles';
-import type { Vehicle } from '../../src/vehicles';
+import type { Vehicle } from '../../src/vehicles/vehicles';
 
 // UI tests receive fixture data through the same WebSocket protocol as real ROS.
 export async function installRosFixture(page: Page, vehicles: Vehicle[] = testVehicles) {

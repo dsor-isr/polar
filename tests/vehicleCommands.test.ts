@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import proj4 from 'proj4';
-import { waypointTarget } from '../src/vehicleCommands.ts';
+import { waypointTarget } from '../src/vehicles/vehicleCommands.ts';
 import { testVehicles } from './fixtures/vehicles.ts';
 
 test('waypoint requests use Farol2 northing/easting order and leave yaw unused', () => {
