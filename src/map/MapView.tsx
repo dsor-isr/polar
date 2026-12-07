@@ -123,6 +123,7 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
   const commandDisabledReason = ros.commandPending ? 'Waiting for command acknowledgement.'
     : !commandVehicle || vehicleStatus(commandVehicle, ros.status === 'connected', ros.now) !== 'Live' ? 'Fresh navigation and a ROS connection are required.' : null;
   const [telemetryWindows, setTelemetryWindows] = useState<TelemetryWindow[]>([]);
+  const topTelemetryZIndex = Math.max(0, ...telemetryWindows.map((window) => window.zIndex));
   const [position, setPosition] = useState(INITIAL_CENTER);
   const [positionSource, setPositionSource] = useState('Map center');
   const [grid, setGrid] = useState<Grid>({ width: 0, height: 0, longitude: [], latitude: [] });
@@ -317,6 +318,7 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
               : vehicle ? diveUnavailableReason(vehicle, ros.status === 'connected', ros.now) : 'Vehicle unavailable.';
           return vehicle && <VehicleTelemetry key={vehicle.id} vehicle={vehicle} status={vehicleStatus(vehicle, ros.status === 'connected', ros.now)} now={ros.now}
             pinned={window.pinned} initialOffset={window.initialOffset} zIndex={window.zIndex}
+            escapeEnabled={window.zIndex === topTelemetryZIndex && !missionEnabled && !measureEnabled && !commandMenu && !logbookOpen}
             onFocus={() => focusTelemetry(vehicle.id)}
             onOpenSettings={() => setVehicleSettingsId(vehicle.id)}
             onStop={() => ros.stopVehicle(vehicle.id)} canStop={ros.status === 'connected'}

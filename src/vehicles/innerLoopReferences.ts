@@ -1,4 +1,4 @@
-import { isRecord } from './navigation';
+import { isRecord } from './navigation.js';
 
 export const referenceChannels = {
   velocity: ['surge', 'sway', 'heave'],
