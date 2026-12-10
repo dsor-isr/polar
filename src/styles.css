@@ -97,9 +97,6 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .telemetry-body { display: flex; flex: 1; min-height: 0; }
 .telemetry-content { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 8px; }
 .telemetry-content:focus-visible { outline: 1px solid #a5e2c6; outline-offset: -1px; }
-.telemetry-resize-handle { position: absolute; bottom: 0; left: 0; width: 100%; height: 14px; padding: 0; border: 0; border-radius: 0 0 5px 5px; background: #1b2d34; cursor: ns-resize; touch-action: none; }
-.telemetry-resize-handle::after { content: ''; display: block; width: 40px; height: 3px; margin: auto; border-radius: 2px; background: #8199a3; }
-.telemetry-resize-handle:hover { background: #34464f; }
 .telemetry-group + .telemetry-group { border-top: 1px solid #34464f; margin-top: 20px; padding-top: 16px; }
 .telemetry-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .telemetry-group h3 { margin: 0; color: #b2c7d0; font-size: 11px; font-weight: 500; }
@@ -129,6 +126,8 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .vehicle-telemetry dd { min-width: 0; max-width: 60%; margin: 0; text-align: right; overflow-wrap: anywhere; font: 11px 'IBM Plex Mono', monospace; }
 .telemetry-reference { color: #a5e2c6; }
 .telemetry-value-key { flex-shrink: 0; color: #9aabb2; font-size: 10px; white-space: nowrap; }
+.telemetry-mission-status { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 15px; color: #9aabb2; font-size: 11px; }
+.telemetry-mission-status strong { color: #c9d6dc; font-size: 11px; font-weight: 400; }
 .telemetry-preview-notice { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-bottom: 12px; padding: 8px; border: 1px solid #796745; border-radius: 3px; color: #f1d393; font-size: 11px; line-height: 1.5; }
 .telemetry-preview-notice button { border: 0; background: none; color: inherit; margin-left: auto; cursor: pointer; font-size: 18px; }
 .telemetry-camera { margin-bottom: 14px; }
@@ -138,7 +137,6 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .telemetry-camera-expanded .telemetry-camera-screen { width: 100%; height: 100%; aspect-ratio: auto; padding: 24px; font-size: 15px; }
 .telemetry-camera-expanded .telemetry-camera-screen small { font-size: 12px; }
 .vehicle-telemetry.is-expanded { width: calc(100% - 32px); max-width: 100%; max-height: 100%; background: #152026fc; container-type: inline-size; }
-.telemetry-corner-resize { position: absolute; bottom: 1px; right: 1px; width: 20px; height: 20px; padding: 0; border: 0; background: transparent; color: #8199a3; cursor: nwse-resize; touch-action: none; }
 .is-expanded .telemetry-header { flex-wrap: wrap; row-gap: 8px; }
 .is-expanded .telemetry-drag-handle { margin-right: 0; }
 .is-expanded .telemetry-header-actions { flex-wrap: wrap; flex-shrink: 1; gap: 6px; max-width: 100%; }
@@ -255,6 +253,50 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .loop-inspector-readout .telemetry-reference strong { color: #a5e2c6; }
 .loop-inspector-help { flex-shrink: 0; margin: 8px 0 0; color: #8c9fa8; font-size: 10px; line-height: 1.6; }
 .loop-inspector-help span { float: right; }
+.pf-preview-label { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; font-size: 10px; }
+.pf-preview-label strong { padding: 4px 7px; border: 1px solid #796745; border-radius: 3px; color: #f1d393; font-size: 10px; font-weight: 400; }
+.pf-preview-label > span { color: #9aabb2; }
+.pf-example-toggle input { margin: 0; accent-color: #a5e2c6; }
+.pf-workspace { grid-template-columns: 238px minmax(0, 1fr); gap: 18px; }
+.pf-controller .loop-section-heading { align-items: flex-start; }
+.pf-controller .loop-section-heading > span { color: #9aabb2; }
+.pf-controller > p { color: #8c9fa8; font-size: 10px; line-height: 1.6; }
+.pf-controller .loop-modes dd { font-family: 'IBM Plex Sans', sans-serif; font-size: 11px; }
+.pf-run-controls { display: flex; gap: 8px; margin-top: 20px; }
+.pf-run-controls button { flex: 1; }
+.pf-control-card { margin-top: 14px; padding: 14px; border: 1px solid #34464f; border-radius: 5px; background: #17252b; }
+.pf-control-card h3 { margin: 0 0 14px; font-size: 12px; font-weight: 500; }
+.pf-control-card p, .pf-history-note { color: #8c9fa8; font-size: 10px; line-height: 1.65; }
+.pf-method-label { display: flex; flex-direction: column; gap: 7px; color: #9aabb2; font-size: 10px; }
+.pf-method-label select { width: 100%; padding: 8px; font-size: 12px; }
+.pf-wide-button { width: 100%; margin-top: 8px; min-height: 33px; text-align: left; }
+.pf-panel .pf-primary, .pf-control-dialog .pf-primary { color: #a5e2c6; border-color: #48665c; }
+.pf-target-controls { margin-top: 18px; padding-top: 12px; border-top: 1px solid #34464f; }
+.pf-target-controls summary { color: #9aabb2; font-size: 11px; cursor: pointer; }
+.pf-visibility { margin-top: 14px; }
+.pf-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
+.pf-summary > div { min-width: 0; padding: 12px 14px; background: #1b2b32; border: 1px solid #34464f; border-radius: 5px; }
+.pf-summary span { display: block; color: #9aabb2; font-size: 10px; }
+.pf-summary strong { display: block; margin-top: 8px; font: 20px 'IBM Plex Mono', monospace; color: #e6ecee; }
+.pf-summary small { margin-left: 7px; font-size: 10px; color: #8c9fa8; }
+.pf-plots-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; font-size: 12px; color: #c9d6dc; }
+.pf-plots-heading small, .pf-expand-hint { color: #8c9fa8; font-size: 10px; }
+.pf-expand-hint { margin-left: auto; }
+.pf-history-note { margin: 10px 0 0; }
+.pf-control-dialog { width: 440px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 22px; border: 1px solid #647c84; border-radius: 6px; background: #152026; color: #e6ecee; box-shadow: 0 8px 40px #0008; }
+.pf-control-dialog::backdrop { background: #0008; }
+.pf-control-dialog h3 { margin: 22px 0 12px; font-size: 16px; font-weight: 500; }
+.pf-control-dialog p { color: #9aabb2; font-size: 12px; line-height: 1.7; }
+.pf-control-dialog .pf-preview-message { color: #f1d393; font-size: 11px; }
+.pf-control-dialog button, .pf-control-dialog input { padding: 7px 10px; border: 1px solid #34464f; border-radius: 4px; background: #1b2b32; color: #c9d6dc; font: inherit; font-size: 12px; }
+.pf-control-dialog button { cursor: pointer; }
+.pf-control-dialog button:disabled { opacity: .4; cursor: default; }
+.pf-control-dialog input { width: 100%; min-width: 0; font-family: 'IBM Plex Mono', monospace; }
+.pf-control-dialog label { display: flex; flex-direction: column; gap: 7px; color: #a8bac2; font-size: 12px; }
+.pf-gain-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; margin: 20px 0; }
+.pf-target-field { margin: 18px 0; }
+.pf-method-arrow { color: #8c9fa8; padding: 0 12px; }
+.pf-dialog-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 26px; }
 @media (max-width: 850px) {
   .telemetry-expanded-body { overflow: hidden; gap: 0; }
   .loop-workspace { display: flex; flex-direction: column; overflow-y: auto; gap: 16px; }
@@ -280,7 +322,8 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
   .loop-visibility label { display: inline-flex; width: 50%; vertical-align: top; }
 }
 @container (max-width: 960px) { .is-expanded .telemetry-header-actions { width: 100%; margin-top: 4px; } }
-@container (max-width: 600px) { .loop-plot-grid { grid-template-columns: 1fr; } }
+@container (max-width: 600px) { .loop-plot-grid { grid-template-columns: 1fr; } .telemetry-tabs { gap: 14px; } .telemetry-tabs button { font-size: 11px; } }
+@container (max-width: 700px) { .pf-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pf-expand-hint { display: none; } }
 .vehicle-marker { position: relative; display: grid; place-items: center; background: none; border: none; padding: 0; width: 44px; height: 44px; cursor: pointer; }
 .vehicle-symbol { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid currentColor; border-radius: 50%; background: #13242cdb; box-shadow: 0 2px 9px #0008; }
 .vehicle-marker:hover .vehicle-symbol, .vehicle-marker.is-selected .vehicle-symbol { box-shadow: 0 0 0 4px #ffffff4a, 0 2px 9px #0008; border-width: 2px; }
@@ -454,7 +497,7 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .nautical-popup dd { margin: 0; overflow-wrap: anywhere; }
 .nautical-popup a { color: #a5e2c6; }
 
-.logbook-window { position: absolute; z-index: 100; display: flex; flex-direction: column; min-width: min(340px, calc(100% - 16px)); min-height: min(300px, calc(100% - 16px)); max-width: calc(100% - 16px); max-height: calc(100% - 16px); overflow: hidden; resize: both; border: 1px solid #647c84; border-radius: 6px; background: #152026fa; color: #e6ecee; box-shadow: 0 6px 28px #0007; }
+.logbook-window { position: absolute; z-index: 100; display: flex; flex-direction: column; min-width: min(340px, calc(100% - 16px)); min-height: min(300px, calc(100% - 16px)); max-width: calc(100% - 16px); max-height: calc(100% - 16px); overflow: hidden; border: 1px solid #647c84; border-radius: 6px; background: #152026fa; color: #e6ecee; box-shadow: 0 6px 28px #0007; }
 .logbook-header { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #34464f; flex-shrink: 0; }
 .logbook-drag { display: flex; flex: 1; align-items: center; gap: 8px; background: transparent; border: 0; padding: 5px 0; color: #e6ecee; text-align: left; cursor: grab; touch-action: none; }
 .logbook-drag:active { cursor: grabbing; }
@@ -497,3 +540,93 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .logbook-window.is-standalone { position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; max-width: none; max-height: none; resize: none; border: 0; border-radius: 0; box-shadow: none; flex: 1; }
 .logbook-page-title { flex: 1; font-size: 16px; letter-spacing: 0; }
 .logbook-header a { text-decoration: none; display: inline-flex; align-items: center; }
+
+/* Highlight the whole fleet while editing; closed plans share mission dimming. */
+.cpf-paths[data-editing=true] .mission-drawing { opacity: 1; }
+.cpf-tool { position: absolute; z-index: 1200; top: 16px; left: 18px; width: 360px; max-width: calc(100% - 36px); max-height: calc(100% - 32px); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #536a73; border-radius: 7px; background: #152026fa; color: #c9d6dc; font-size: 12px; box-shadow: 0 8px 30px #0006; }
+.cpf-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; padding: 16px 18px 12px; border-bottom: 1px solid #34464f; }
+.cpf-heading h2 { font-size: 16px; font-weight: 500; margin: 4px 0 0; }
+.cpf-eyebrow { color: #85bba7; font-size: 9px; letter-spacing: 1.5px; }
+.cpf-content { overflow-y: auto; min-height: 0; padding: 0 18px 14px; scrollbar-width: thin; }
+.cpf-tool p { line-height: 1.6; color: #9aabb2; }
+.cpf-tool button, .cpf-tool select, .cpf-tool input[type=number] { background: #1b2b32; border: 1px solid #40565f; border-radius: 4px; padding: 7px 9px; color: #d3e0e5; font: inherit; }
+.cpf-tool button, .cpf-tool select { cursor: pointer; }
+.cpf-tool button:hover:not(:disabled) { background: #2b4147; }
+.cpf-tool button:disabled, .cpf-tool select:disabled, .cpf-tool input:disabled { opacity: .4; cursor: default; }
+.cpf-tool input { accent-color: #a5e2c6; }
+.cpf-design label { display: flex; flex-direction: column; gap: 6px; color: #9aabb2; font-size: 10px; min-width: 0; }
+.cpf-design input, .cpf-design select { width: 100%; min-width: 0; }
+.cpf-design .cpf-template { font-size: 11px; }.cpf-template select { font-size: 13px; }
+.cpf-design-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+.cpf-design-fields input { font: 12px 'IBM Plex Mono', monospace; }
+.cpf-placement { display: flex; gap: 8px; }.cpf-placement button { font-size: 10px; }
+.cpf-tool .cpf-design-hint { color: #7f969f; font-size: 10px; margin: 10px 0 18px; }
+.cpf-section-title { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid #34464f; padding-top: 14px; margin-bottom: 7px; }
+.cpf-section-title h3 { margin: 0; font-size: 12px; font-weight: 500; }.cpf-section-title > span { color: #8c9fa8; font-size: 10px; }
+.cpf-member { padding: 10px 0; border-bottom: 1px solid #293d45; }
+.cpf-member-line { display: flex; align-items: center; gap: 8px; }
+.cpf-member-line > label { display: flex; align-items: center; gap: 7px; min-width: 0; overflow-wrap: anywhere; }
+.cpf-member-line input { margin: 0; }.cpf-member-line i { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.cpf-lane { color: #8c9fa8; font-size: 10px; margin-left: auto; white-space: nowrap; }
+.cpf-vehicle-menu { flex-shrink: 0; }
+.cpf-vehicle-menu > summary { list-style: none; padding: 1px 5px; border: 1px solid #40565f; border-radius: 3px; cursor: pointer; font-size: 18px; line-height: 18px; }
+.cpf-vehicle-menu > summary::-webkit-details-marker { display: none; }
+.cpf-vehicle-menu > div { position: absolute; left: 18px; right: 18px; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; border: 1px solid #536a73; border-radius: 4px; background: #182b33; box-shadow: 0 6px 15px #0007; }
+.cpf-vehicle-menu small { width: 100%; color: #a8bac2; font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
+.cpf-vehicle-menu button { font-size: 10px; }
+.cpf-outcome { color: #a5e2c6; font-size: 10px; margin: 7px 0 0 20px; }.cpf-outcome span { color: #f1c979; }.cpf-outcome.is-error { color: #f1c979; }
+.cpf-tool .cpf-error { color: #f1c979; font-size: 11px; margin: 14px 0 0; }
+.cpf-advanced { margin-top: 17px; }.cpf-advanced > summary { cursor: pointer; color: #8c9fa8; font-size: 11px; }.cpf-advanced > button { margin-top: 12px; font-size: 10px; }.cpf-advanced p { font-size: 10px; }
+.cpf-matrix { overflow: auto; margin: 12px 0; }.cpf-matrix > div { display: flex; gap: 10px; align-items: center; white-space: nowrap; font-size: 10px; }.cpf-matrix label { display: inline-flex; gap: 3px; align-items: center; }
+.cpf-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }.cpf-actions button { font-size: 10px; }
+.cpf-footer { flex-shrink: 0; padding: 12px 18px; border-top: 1px solid #40565f; background: #192a31; }
+.cpf-plan-status { color: #9aabb2; font-size: 10px; min-height: 15px; margin-bottom: 9px; }
+.cpf-primary-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.cpf-primary-actions button { min-height: 39px; font-size: 12px; }
+.cpf-primary-actions .cpf-upload { border-color: #71968a; color: #b9e8d4; }.cpf-primary-actions .cpf-start { background: #a5e2c6; border-color: #a5e2c6; color: #122a22; font-weight: 600; }
+.cpf-footer-bottom { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin-top: 10px; }.cpf-footer-bottom button { color: #f0aca5; font-size: 10px; padding: 4px 7px; }.cpf-footer-bottom small { color: #7f969f; font-size: 9px; text-align: right; max-width: 165px; }
+@media (max-width: 700px) { .cpf-tool { top: auto; bottom: 12px; left: 12px; width: calc(100% - 24px); max-width: none; max-height: 53%; }.cpf-heading { padding: 10px 14px; }.cpf-heading h2 { font-size: 14px; }.cpf-eyebrow { display: none; }.cpf-content { padding: 0 14px 12px; }.cpf-footer { padding: 10px 14px; }.cpf-vehicle-menu > div { left: 14px; right: 14px; } }
+.cpf-footer-bottom .cpf-tune { color: #a5e2c6; }
+.cpf-gains-dialog { width: 470px; max-width: calc(100vw - 28px); max-height: calc(100dvh - 28px); overflow-y: auto; padding: 22px; background: #152026; color: #d3e0e5; border: 1px solid #647c84; border-radius: 9px; box-shadow: 0 16px 70px #0009; }
+.cpf-gains-dialog::backdrop { background: #081216a6; }
+.cpf-gains-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }.cpf-gains-heading h2 { margin: 5px 0 0; font-size: 21px; font-weight: 500; }
+.cpf-gains-dialog button { border: 1px solid #40565f; border-radius: 4px; background: #1b2b32; color: #c9d6dc; padding: 6px 9px; font: inherit; font-size: 11px; cursor: pointer; }.cpf-gains-dialog button:disabled { opacity: .4; cursor: default; }.cpf-gains-dialog button:hover:not(:disabled) { background: #2b4147; }
+.cpf-gains-intro { color: #9aabb2; font-size: 12px; margin: 12px 0 18px; }
+.cpf-gain-target { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 19px; }.cpf-gain-target button { border-radius: 20px; padding: 6px 11px; }.cpf-gain-target button[aria-pressed=true] { border-color: #77aa96; background: #254238; color: #b7ecd5; }.cpf-gain-target button span { padding-left: 5px; font-size: 10px; }
+.cpf-gains-current { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 10px; color: #8c9fa8; margin-bottom: 10px; }.cpf-gains-current button { font-size: 10px; padding: 4px 7px; }
+.cpf-gain-field { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; background: #192b32; border: 1px solid #344d56; border-radius: 6px; }.cpf-gain-field.is-main { border-color: #4c7666; background: #1a302c; padding: 17px; }
+.cpf-gain-label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12px; }.cpf-gain-label small { color: #8caaa2; font: 10px 'IBM Plex Mono', monospace; }
+.cpf-gain-input { display: flex; align-items: center; gap: 10px; }.cpf-gain-input input { min-width: 0; width: 100%; padding: 8px; border: 1px solid #48645e; border-radius: 4px; background: #101f22; color: #b7ecd5; font: 21px 'IBM Plex Mono', monospace; }.cpf-gain-input span { white-space: nowrap; color: #90b4a9; font-size: 11px; }
+.cpf-gain-field > small { color: #8ca49f; font-size: 10px; line-height: 1.6; }.cpf-gain-input input:disabled { opacity: .5; }
+.cpf-gain-advanced { margin-top: 16px; }.cpf-gain-advanced > summary { cursor: pointer; color: #9aabb2; font-size: 11px; }.cpf-gain-advanced > div { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 12px; }.cpf-gain-advanced .cpf-gain-input input { font-size: 15px; }
+.cpf-gain-success { color: #a5e2c6; font-size: 11px; line-height: 1.6; }.cpf-gains-dialog .cpf-error { color: #f1c979; font-size: 11px; line-height: 1.65; }
+.cpf-gains-dialog footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 20px; padding-top: 14px; border-top: 1px solid #34464f; }.cpf-gains-dialog footer > span { color: #8c9fa8; font-size: 10px; }.cpf-gains-dialog .cpf-gain-apply { border-color: #a5e2c6; background: #a5e2c6; color: #122a22; padding: 9px 13px; font-weight: 600; }
+.cpf-heading { cursor: grab; touch-action: none; user-select: none; }
+.cpf-heading > div { flex: 1; }
+.cpf-tool[data-moving=true] .cpf-heading { cursor: grabbing; }
+.cpf-tool .cpf-panel-drag { padding: 2px; border: 0; background: transparent; color: #8c9fa8; font-size: 19px; cursor: grab; }
+.cpf-tool .cpf-panel-drag:active { cursor: grabbing; }
+.cpf-tool .cpf-reorder-grip { flex-shrink: 0; padding: 1px 2px; border: 0; background: transparent; color: #8c9fa8; font-size: 17px; line-height: 20px; cursor: grab; touch-action: none; }
+.cpf-tool .cpf-reorder-grip:active { cursor: grabbing; }
+.cpf-tool .cpf-reorder-hint { margin: 0 0 8px; color: #7f969f; font-size: 9px; }
+.cpf-reorder-placeholder { width: 15px; flex-shrink: 0; }
+.cpf-member.is-reordering { background: #2a463e; border-radius: 4px; outline: 1px solid #78af98; }
+.cpf-member.is-reordering .cpf-reorder-grip { color: #b7ecd5; }
+.cpf-file-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 14px 0 18px; }
+.cpf-file-actions > input:not([type=file]) { flex: 1 1 100px; width: 0; min-width: 80px; padding: 7px 9px; border: 1px solid #40565f; border-radius: 4px; background: #1b2b32; color: #d3e0e5; font: inherit; font-size: 12px; }
+.cpf-file-actions > input:focus-visible { outline: 1px solid #a5e2c6; outline-offset: 1px; }
+.cpf-file-actions > button { font-size: 10px; }
+.cpf-tool .cpf-file-message { margin: -5px 0 15px; color: #a5e2c6; font-size: 10px; overflow-wrap: anywhere; }
+
+.window-resize-handles { display: contents; }
+button.window-resize-handle { position: absolute; z-index: 5; margin: 0; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: #8199a3; touch-action: none; user-select: none; }
+button.window-resize-handle:hover, button.window-resize-handle:focus-visible { background: #a5e2c62b; }
+.window-resize-n, .window-resize-s { left: 20px; right: 20px; height: 6px; cursor: ns-resize; }
+.window-resize-n { top: 0; }.window-resize-s { bottom: 0; }
+.window-resize-e, .window-resize-w { top: 20px; bottom: 20px; width: 6px; cursor: ew-resize; }
+.window-resize-e { right: 0; }.window-resize-w { left: 0; }
+.window-resize-ne, .window-resize-se, .window-resize-sw, .window-resize-nw { width: 20px; height: 20px; }
+.window-resize-ne { top: 0; right: 0; cursor: nesw-resize; }.window-resize-se { bottom: 0; right: 0; cursor: nwse-resize; }
+.window-resize-sw { bottom: 0; left: 0; cursor: nesw-resize; }.window-resize-nw { top: 0; left: 0; cursor: nwse-resize; }
+.vehicle-telemetry:not(.is-expanded) .window-resize-s { height: 10px; }
+.vehicle-telemetry:not(.is-expanded) .window-resize-s::after { content: ''; display: block; width: 40px; height: 3px; margin: auto; border-radius: 2px; background: #8199a3; }

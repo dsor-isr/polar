@@ -152,3 +152,19 @@ export function transformMission(mission: Mission, width: number, height: number
   return { ...mission, width: mission.width * sx, height: mission.height * sy, rotation,
     segments: mission.segments.map((s) => mapSegment(s, (p) => { const local = rotate(p, -mission.rotation); return rotate([local[0] * sx, local[1] * sy], rotation); })) };
 }
+
+// Resize in the mission's rotated frame, keeping the opposite handle fixed.
+// Transform the geometry first: custom circular arcs retain uniform scaling,
+// so the actual dimensions can differ from the requested pointer dimensions.
+export function resizeMissionFromHandle(mission: Mission, axis: Point2, cursor: Point2, snapM = 0): Mission {
+  const local = rotate(cursor, -mission.rotation);
+  let width = axis[0] ? Math.max(1, axis[0] * (local[0] + axis[0] * mission.width / 2)) : mission.width;
+  let height = axis[1] ? Math.max(1, axis[1] * (local[1] + axis[1] * mission.height / 2)) : mission.height;
+  if (snapM > 0) {
+    if (axis[0]) width = Math.max(snapM, Math.round(width / snapM) * snapM);
+    if (axis[1]) height = Math.max(snapM, Math.round(height / snapM) * snapM);
+  }
+  const resized = transformMission(mission, width, height, mission.rotation);
+  const shift = rotate([axis[0] * (resized.width - mission.width) / 2, axis[1] * (resized.height - mission.height) / 2], mission.rotation);
+  return { ...resized, origin: [mission.origin[0] + shift[0], mission.origin[1] + shift[1]] };
+}

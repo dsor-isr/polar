@@ -1,3 +1,5 @@
+import { CpfTool } from '../cpf/CpfTool';
+import type { Mission } from '../missions/missions';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Map from 'ol/Map.js';
 import View from 'ol/View.js';
@@ -107,13 +109,17 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
   const targetRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<Map | null>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
+  const [cpfEnabled, setCpfEnabled] = useState(false);
+  const [cpfMissions, setCpfMissions] = useState<Mission[]>([]);
   const [missionEnabled, setMissionEnabled] = useState(false);
   const [logbookOpen, setLogbookOpen] = useState(false);
   const closeLogbook = useCallback(() => setLogbookOpen(false), []);
   const closeMissionDesigner = useCallback(() => setMissionEnabled(false), []);
   const [measureEnabled, setMeasureEnabled] = useState(false);
   const mapToolActiveRef = useRef(false);
-  mapToolActiveRef.current = measureEnabled || missionEnabled;
+  mapToolActiveRef.current = measureEnabled || missionEnabled || cpfEnabled;
+  const drawingToolActiveRef = useRef(false);
+  drawingToolActiveRef.current = measureEnabled || missionEnabled;
   const disableMeasure = useCallback(() => setMeasureEnabled(false), []);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const revealNauticalPopup = useCallback(() => setIsSidebarOpen(false), []);
@@ -180,8 +186,9 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
     map.on('movestart', showCenter);
     map.on('moveend', showCenter);
     map.on('click', (event) => {
-      if (mapToolActiveRef.current) return;
+      if (drawingToolActiveRef.current) return;
       if (event.originalEvent instanceof MouseEvent && event.originalEvent.button !== 0) return;
+      if (event.originalEvent.target instanceof Element && event.originalEvent.target.closest('.mission-path, .mission-box, .mission-handle')) return;
       // Nautical markers have their own click action; preserve vehicle selection and telemetry.
       if (map.hasFeatureAtPixel(event.pixel, { layerFilter: (layer) => layer.get('isOverpass') === true, hitTolerance: 8 })) return;
       setTelemetryWindows((current) => current.filter((window) => window.pinned));
@@ -241,10 +248,11 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
           <button type="button" className="panel-toggle logbook-toggle" aria-pressed={logbookOpen} title="Open the shared field-trial logbook" onClick={() => setLogbookOpen((value) => !value)}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M5 3H19V21H5ZM8 3V21M11 7H16M11 11H16M11 15H15M3 7H6M3 12H6M3 17H6" /></svg>Logbook
           </button>
-          <button type="button" className="panel-toggle mission-toggle" aria-pressed={missionEnabled} title="Design and edit missions" onClick={() => { closeCommandMenu(); setMeasureEnabled(false); setMissionEnabled((enabled) => !enabled); }}>
+          <button type="button" className="panel-toggle mission-toggle" aria-pressed={missionEnabled} title="Design and edit missions" onClick={() => { closeCommandMenu(); setCpfEnabled(false); setMeasureEnabled(false); setMissionEnabled((enabled) => !enabled); }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M4 4H18A3 3 0 0 1 18 10H6A3 3 0 0 0 6 16H20M4 20H16" /></svg>Mission
           </button>
-          <button type="button" className="panel-toggle measure-toggle" aria-pressed={measureEnabled} title="Measure distance and bearing. Drag on the map; hold Shift to snap to 45°." onClick={() => { closeCommandMenu(); setMissionEnabled(false); setMeasureEnabled((enabled) => !enabled); }}>
+          <button type="button" className="panel-toggle" aria-pressed={cpfEnabled} onClick={() => { closeCommandMenu(); setMeasureEnabled(false); setMissionEnabled(false); setCpfEnabled(v => !v); }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M6 17 12 6l6 11M6 17h12"/><circle cx="12" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/></svg>CPF</button>
+          <button type="button" className="panel-toggle measure-toggle" aria-pressed={measureEnabled} title="Measure distance and bearing. Drag on the map; hold Shift to snap to 45°." onClick={() => { closeCommandMenu(); setCpfEnabled(false); setMissionEnabled(false); setMeasureEnabled((enabled) => !enabled); }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 16L16 3L21 8L8 21ZM7 12L10 15M11 8L14 11M15 4L18 7" /></svg>
             Measure
           </button>
@@ -290,8 +298,9 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
         {map && <BathymetryLayer map={map} enabled={mapLayers.bathymetry} opacity={mapLayers.bathymetryOpacity} retryKey={bathymetryRetry} onStatus={setBathymetryStatus} />}
         {map && <ExpoBathymetryLayer map={map} enabled={mapLayers.expoBathymetry} retryKey={expoRetry} onStatus={setExpoStatus} />}
         {map && <OpenSeaMapLayer map={map} enabled={mapLayers.openSeaMap} retryKey={openSeaMapRetry} onStatus={setOpenSeaMapStatus} />}
-        {map && <OverpassLayer map={map} enabled={mapLayers.overpass} interactive={!measureEnabled && !missionEnabled} retryKey={overpassRetry} inspectKey={inspectMarkers} onOpen={revealNauticalPopup} onStatus={setOverpassStatus} />}
-        {map && <MissionDesigner map={map} active={missionEnabled} onClose={closeMissionDesigner} vehicles={vehicles} selectedVehicleId={selectedVehicleId} onUpload={ros.uploadMission} />}
+        {map && <OverpassLayer map={map} enabled={mapLayers.overpass} interactive={!measureEnabled && !missionEnabled && !cpfEnabled} retryKey={overpassRetry} inspectKey={inspectMarkers} onOpen={revealNauticalPopup} onStatus={setOverpassStatus} />}
+        {map && <MissionDesigner map={map} active={missionEnabled} hidePaths={cpfEnabled} onClose={closeMissionDesigner} vehicles={vehicles} selectedVehicleId={selectedVehicleId} onUpload={ros.uploadMission} onMissionsChange={setCpfMissions} />}
+        {map && <CpfTool map={map} active={cpfEnabled} vehicles={vehicles} missions={cpfMissions} onClose={() => setCpfEnabled(false)} />}
         {map && measureEnabled && <MeasureTool map={map} onDisable={disableMeasure} />}
         {map && vehicles.map((vehicle) => <VehicleTrail key={vehicle.id} map={map} color={vehicle.color} vehicleId={vehicle.id} trail={vehicle.trail} />)}
         {map && vehicles.map((vehicle) => {

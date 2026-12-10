@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { loopChannels } from '../../shared/telemetry';
 import type { LoopChannel, LoopStatus, TelemetrySnapshot } from '../../shared/telemetry';
 import { useTelemetryHistory } from './useTelemetryHistory';
-import { InnerLoopPlot } from './InnerLoopPlot';
+import { TelemetryPlot } from './TelemetryPlot';
 import { PidTuningDialog } from './PidTuningDialog';
 import { PlotInspector } from './PlotInspector';
 
@@ -38,7 +38,7 @@ function ExpandedPlot({ channel, data, seconds, vehicleName, onClose, onTune, ca
   const history = snapshot.channels.find((entry) => entry.channel === channel)!;
   return <dialog ref={ref} className="loop-plot-dialog" aria-label="Expanded inner-loop plot" onCancel={(event) => { event.preventDefault(); onClose(); }} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); } }}>
     <div className="loop-dialog-heading"><span>{vehicleName} <span>/ Inner loops · Frozen for inspection</span></span><button type="button" onClick={onClose} aria-label="Close expanded plot">×</button></div>
-    <PlotInspector history={history} endMs={snapshot.nowMs} seconds={Math.min(seconds, snapshot.config.retentionSeconds)} onTune={onTune} canTune={canTune} />
+    <PlotInspector history={history} definition={loopChannels.find((entry) => entry.id === channel)!} endMs={snapshot.nowMs} seconds={Math.min(seconds, snapshot.config.retentionSeconds)} onTune={onTune} canTune={canTune} />
   </dialog>;
 }
 
@@ -92,7 +92,7 @@ export function InnerLoopPanel({ vehicleId, vehicleName }: { vehicleId: string; 
       <div className="loop-plots">
         <div className="loop-plots-heading"><div className="telemetry-chart-legend"><span><i />State</span><span className="telemetry-reference"><i />Reference</span></div></div>
         {visible.length === 0 && <p className="vehicle-empty">Choose an inner loop to show its plot.</p>}
-        <div className="loop-plot-grid">{loopChannels.filter(({ id }) => visible.includes(id)).map(({ id }) => <InnerLoopPlot key={id} history={data?.channels.find((entry) => entry.channel === id) ?? { channel: id, samples: [], available: false }} endMs={data?.nowMs ?? Date.now()} seconds={range} onExpand={data ? () => setExpanded(id) : undefined} onTune={() => setTuning(id)} canTune={canTune} />)}</div>
+        <div className="loop-plot-grid">{loopChannels.filter(({ id }) => visible.includes(id)).map((definition) => <TelemetryPlot key={definition.id} definition={definition} history={data?.channels.find((entry) => entry.channel === definition.id) ?? { samples: [] }} endMs={data?.nowMs ?? Date.now()} seconds={range} onExpand={data ? () => setExpanded(definition.id) : undefined} onTune={() => setTuning(definition.id)} canTune={canTune} />)}</div>
       </div>
     </div>
     {expanded && data && <ExpandedPlot channel={expanded} data={data} seconds={range} vehicleName={vehicleName} onClose={() => setExpanded(null)} onTune={() => setTuning(expanded)} canTune={canTune} />}

@@ -7,8 +7,9 @@ import { createTelemetryApi } from '../../server/telemetryApi';
 import { isRecord } from '../../shared/telemetry';
 import { isPidSettings, pidFields } from '../../shared/pidTuning';
 import type { PidSettings } from '../../shared/pidTuning';
+import { pfMethods } from '../../shared/pathFollowing';
 
-export async function telemetryServer() {
+export async function telemetryServer(options: { pathFollowing?: boolean; pfSubscriptionError?: string } = {}) {
   const folder = await mkdtemp(join(tmpdir(), 'polar-telemetry-'));
   const peer = new WebSocketServer({ host: '127.0.0.1', port: 0 });
   await new Promise<void>((resolve) => peer.once('listening', resolve));
@@ -22,6 +23,13 @@ export async function telemetryServer() {
   let tuneResponse: 'success' | 'reject' | 'drop' | 'malformed' | 'disconnect' | 'hold' = 'success';
   let parameterResponse: unknown = null;
   const held: (() => void)[] = [];
+  let pfResponse: typeof tuneResponse = 'success';
+  let mission = 0;
+  let method = 'ilos';
+  let pfSubscriptionError = options.pfSubscriptionError ?? null;
+  let cpfGainResponse: typeof tuneResponse = 'success';
+  const cpfGains: Record<string, number> = { k_epsilon: .01, c0: .001, c1: .01, alpha: 1 };
+  const publish = (topic: string, msg: unknown) => { for (const socket of peer.clients) if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ op: 'publish', topic, msg })); };
   peer.on('connection', (socket) => {
     connections++;
     subscribed = new Set();
@@ -30,9 +38,36 @@ export async function telemetryServer() {
       if (!isRecord(request)) return;
       requests.push(request);
       if (request.op === 'call_service' && request.service === '/rosapi/topics') socket.send(JSON.stringify({ op: 'service_response', id: request.id, result: true, values: {
-        topics: ['/medusa02/inner_loop/status', '/medusa02/nav/filter/state', ...['velocity', 'attitude', 'angular_velocity', 'depth', 'altitude'].map((kind) => `/medusa02/inner_loop/ref/${kind}`)],
-        types: ['farol2_inner_loop/msg/InnerLoopStatus', 'farol2_interfaces/msg/NavigationState', ...Array(3).fill('geometry_msgs/msg/Vector3'), ...Array(2).fill('std_msgs/msg/Float32')],
+        topics: ['/medusa02/inner_loop/status', '/medusa02/nav/filter/state', ...['velocity', 'attitude', 'angular_velocity', 'depth', 'altitude'].map((kind) => `/medusa02/inner_loop/ref/${kind}`), ...(options.pathFollowing ? ['/medusa02/mission_status', '/medusa02/path_following/debug'] : [])],
+        types: ['farol2_inner_loop/msg/InnerLoopStatus', 'farol2_interfaces/msg/NavigationState', ...Array(3).fill('geometry_msgs/msg/Vector3'), ...Array(2).fill('std_msgs/msg/Float32'), ...(options.pathFollowing ? ['std_msgs/msg/Int8', 'farol2_path_following/msg/PFDebug'] : [])],
       } }));
+      if (request.op === 'call_service' && request.service === '/rosapi/services') socket.send(JSON.stringify({ op: 'service_response', id: request.id, result: true, values: { services: options.pathFollowing ? ['Start', 'Stop', 'UpdateGains', 'ResetVT', ...pfMethods.map((entry) => entry.service)].map((suffix) => `/medusa02/path_following/${suffix}`) : [] } }));
+      if (request.op === 'call_service' && request.service === '/medusa02/cooperative/cpf/get_parameters') socket.send(JSON.stringify({ op: 'service_response', id: request.id, result: true, values: { values: [
+        { type: 2, integer_value: 1 }, { type: 7, integer_array_value: [0,1,1,0] }, ...['k_epsilon','c0','c1','alpha'].map(key => ({ type: 3, double_value: cpfGains[key] })),
+      ] } }));
+      if (request.op === 'call_service' && request.service === '/medusa02/cooperative/cpf/set_parameters_atomically') {
+        if (!isRecord(request.args) || !Array.isArray(request.args.parameters)) throw new Error('Invalid parameter request');
+        if (cpfGainResponse !== 'reject' && cpfGainResponse !== 'malformed') for (const parameter of request.args.parameters) {
+          if (!isRecord(parameter) || typeof parameter.name !== 'string' || !isRecord(parameter.value) || parameter.value.type !== 3 || typeof parameter.value.double_value !== 'number') throw new Error('Invalid double parameter');
+          cpfGains[parameter.name.replace('gains.event_triggered.', '')] = parameter.value.double_value;
+        }
+        const reply = () => socket.send(JSON.stringify({ op: 'service_response', id: request.id, result: true, values: cpfGainResponse === 'malformed' ? {} : { result: { successful: cpfGainResponse !== 'reject', reason: cpfGainResponse === 'reject' ? 'Gain rejected by CPF node' : '' } } }));
+        if (cpfGainResponse === 'hold') held.push(reply);
+        else if (cpfGainResponse === 'disconnect') socket.terminate();
+        else if (cpfGainResponse !== 'drop') reply();
+      }
+      if (request.op === 'call_service' && typeof request.service === 'string' && request.service.startsWith('/medusa02/path_following/')) {
+        const suffix = request.service.slice(request.service.lastIndexOf('/') + 1);
+        if (pfResponse !== 'reject' && pfResponse !== 'malformed') {
+          if (suffix === 'Start' || suffix === 'Stop') { mission = suffix === 'Start' ? 6 : 0; publish('/medusa02/mission_status', { data: mission }); }
+          const selected = pfMethods.find((entry) => entry.service === suffix);
+          if (selected) method = selected.id;
+        }
+        const reply = () => socket.send(JSON.stringify({ op: 'service_response', id: request.id, result: true, values: pfResponse === 'malformed' ? {} : { success: pfResponse !== 'reject', message: pfResponse === 'reject' ? 'PF rejected by controlled peer' : 'PF request acknowledged' } }));
+        if (pfResponse === 'hold') held.push(reply);
+        else if (pfResponse === 'disconnect') socket.terminate();
+        else if (pfResponse !== 'drop') reply();
+      }
       if (request.op === 'call_service' && typeof request.service === 'string' && request.service.endsWith('/inner_loop/get_parameters')) {
         const names = isRecord(request.args) && Array.isArray(request.args.names) ? request.args.names : [];
         const controller = String(names[0] ?? '').split('.')[0];
@@ -55,7 +90,11 @@ export async function telemetryServer() {
         else if (tuneResponse === 'disconnect') socket.terminate();
         else if (tuneResponse !== 'drop') reply();
       }
-      if (request.op === 'subscribe' && typeof request.topic === 'string') subscribed.add(request.topic);
+      if (request.op === 'subscribe' && typeof request.topic === 'string') {
+        subscribed.add(request.topic);
+        if (request.topic === '/medusa02/path_following/debug' && pfSubscriptionError) socket.send(JSON.stringify({ op: 'status', level: 'error', id: request.id, msg: pfSubscriptionError }));
+        if (request.topic === '/medusa02/mission_status') publish(request.topic, { data: mission });
+      }
     });
   });
   const api = await createTelemetryApi(folder, source);
@@ -67,8 +106,12 @@ export async function telemetryServer() {
   return { folder, source, origin, requests, connections: () => connections, subscribed: () => subscribed,
     setTuneResponse: (value: typeof tuneResponse) => { tuneResponse = value; },
     setParameterResponse: (value: unknown) => { parameterResponse = value; },
+    setPfResponse: (value: typeof pfResponse) => { pfResponse = value; },
+    setPfSubscriptionError: (message: string | null) => { pfSubscriptionError = message; },
+    setCpfGainResponse: (value: typeof cpfGainResponse) => { cpfGainResponse = value; },
+    pfState: () => ({ mission, method }),
     releaseTune: () => { for (const reply of held.splice(0)) reply(); },
-    publish: (topic: string, msg: unknown) => { for (const socket of peer.clients) if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ op: 'publish', topic, msg })); },
+    publish,
     disconnect: () => { for (const socket of peer.clients) socket.terminate(); },
     close: async () => {
       await api.close();

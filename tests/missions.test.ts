@@ -2,8 +2,8 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { webcrypto } from 'node:crypto';
 Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true });
-import { arcSweep, arcThrough, changePreset, createMission, customBounds, distance, localToLonLat, missionStats, PRESETS, regenerate, segmentPoints, transformMission } from '../src/missions/missions.ts';
-import { exportMissionText, importMissionText, missionDocument, readMissionDocument } from '../src/missions/missionFiles.ts';
+import { arcSweep, arcThrough, changePreset, createMission, customBounds, distance, localToLonLat, missionStats, PRESETS, regenerate, segmentPoints, transformMission, resizeMissionFromHandle, rotate } from '../src/missions/missions.ts';
+import { exportMissionText, importMissionText, missionDocument, readMissionDocument, validateMission } from '../src/missions/missionFiles.ts';
 import type { Mission, Point2 } from '../src/missions/missions.ts';
 const seed = () => createMission(-9.14, 38.7, 100, 'Survey');
 const close = (a: number, b: number, tolerance = 0.001) => assert.ok(Math.abs(a - b) < tolerance, `${a} != ${b}`);
@@ -93,4 +93,38 @@ test('racetrack and figure-eight preserve Ponte entry side and turn directions',
   if (leg.kind === 'line') { close(leg.start[0], -13.552619); close(leg.start[1], 28.571429); }
   if (arc.kind === 'arc') { assert.equal(arc.direction, -1); assert.deepEqual(arc.center, [0, -35]); }
   continuous(eight);
+});
+
+
+test('all mission resize handles keep the opposite world corner or edge fixed, including rotated routes', () => {
+  const axes: Point2[] = [[-1,1],[0,1],[1,1],[-1,0],[1,0],[-1,-1],[0,-1],[1,-1]];
+  for (const rotation of [0,37,-72,180]) for (const axis of axes) {
+    const mission = regenerate({...seed(),width:100,height:250,rotation});
+    const cursor = rotate([axis[0] * 80,axis[1] * 160],rotation);
+    const resized = resizeMissionFromHandle(mission,axis,cursor);
+    const world = (m:Mission,p:Point2):Point2 => {const r=rotate(p,m.rotation);return [m.origin[0]+r[0],m.origin[1]+r[1]];};
+    const oppositeBefore=world(mission,[-axis[0]*mission.width/2,-axis[1]*mission.height/2]);
+    const oppositeAfter=world(resized,[-axis[0]*resized.width/2,-axis[1]*resized.height/2]);
+    close(distance(oppositeBefore,oppositeAfter),0,1e-7);
+    if(axis[0])close(resized.width,130);else close(resized.width,100);
+    if(axis[1])close(resized.height,285);else close(resized.height,250);
+    const dragged=world(resized,[axis[0]*resized.width/2,axis[1]*resized.height/2]);
+    const expected=world(mission,rotate(cursor,-rotation));
+    close(distance(dragged,expected),0,1e-7);
+    continuous(resized);validateMission(resized);
+  }
+});
+test('anchored resize snaps dimensions, prevents flipping and preserves circular custom arcs', () => {
+  const mission=regenerate({...seed(),width:100,height:250});
+  const snapped=resizeMissionFromHandle(mission,[1,-1],[83,-158],10);
+  close(snapped.width,130);close(snapped.height,280);
+  const clamped=resizeMissionFromHandle({...mission,preset:'custom',segments:[{kind:'line',start:[-50,-125],end:[50,125],speed:.3,vehicle:-1}]},[1,-1],[-80,150]);
+  close(clamped.width,1);close(clamped.height,1);
+  const circle={...changePreset(mission,'circle'),preset:'custom' as const};
+  const scaled=resizeMissionFromHandle(circle,[1,1],[90,150]);
+  const oppositeBefore=rotate([-circle.width/2,-circle.height/2],circle.rotation);
+  const oppositeAfter=rotate([-scaled.width/2,-scaled.height/2],scaled.rotation);
+  close(circle.origin[0]+oppositeBefore[0],scaled.origin[0]+oppositeAfter[0]);
+  close(circle.origin[1]+oppositeBefore[1],scaled.origin[1]+oppositeAfter[1]);
+  for(const segment of scaled.segments)if(segment.kind==='arc')close(distance(segment.start,segment.center),distance(segment.end,segment.center));
 });

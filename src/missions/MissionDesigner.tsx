@@ -14,10 +14,11 @@ function loadMissions() {
   try { const saved = localStorage.getItem(STORAGE_KEY); return { missions: saved ? readMissionDocument(saved) : [], warning: null }; }
   catch { return { missions: [] as Mission[], warning: 'Saved missions could not be loaded. Import a saved file or create a new mission to continue.' }; }
 }
-type Props = { map: Map; active: boolean; onClose: () => void; vehicles: Vehicle[]; selectedVehicleId: string | null; onUpload: (mission: Mission) => void };
-export function MissionDesigner({ map, active, onClose, vehicles, selectedVehicleId, onUpload }: Props) {
+type Props = { map: Map; active: boolean; onClose: () => void; vehicles: Vehicle[]; selectedVehicleId: string | null; onUpload: (mission: Mission) => void; onMissionsChange: (missions: Mission[]) => void; hidePaths?: boolean };
+export function MissionDesigner({ map, active, onClose, vehicles, selectedVehicleId, onUpload, onMissionsChange, hidePaths }: Props) {
   const [loaded] = useState(loadMissions);
   const [missions, setMissions] = useState<Mission[]>(loaded.missions);
+  useEffect(() => onMissionsChange(missions), [missions, onMissionsChange]);
   const [selectedId, setSelectedId] = useState<string | null>(loaded.missions[0]?.id ?? null);
   const [message, setMessage] = useState<string | null>(loaded.warning);
   const [movePoints, setMovePoints] = useState(false);
@@ -173,7 +174,7 @@ export function MissionDesigner({ map, active, onClose, vehicles, selectedVehicl
   };
   const perform = (action: () => void) => { try { action(); setMessage(null); } catch (error) { setMessage(error instanceof Error ? error.message : 'Mission action failed.'); } };
   return <>
-    <MissionMap map={map} missions={missions} selectedId={selectedId} active={active} movePoints={movePoints} drawing={!!drawingId} drawingAnchor={anchor} preview={preview} onSelect={(id) => { if (id !== selectedId) { setSelectedId(id); setMovePoints(false); } }} onChange={change} onError={setMessage} />
+    <MissionMap map={map} missions={hidePaths ? [] : missions} selectedId={selectedId} active={active} movePoints={movePoints} drawing={!!drawingId} drawingAnchor={anchor} preview={preview} onSelect={(id) => { if (id !== selectedId) { setSelectedId(id); setMovePoints(false); } }} onChange={change} onError={setMessage} />
     {active && <MissionDesignPanel missions={missions} selected={selected} vehicles={vehicles} drawing={!!drawingId} movePoints={movePoints} message={message}
       onSelect={(id) => { finish(); setSelectedId(id); setMovePoints(false); }} onNew={add} onClose={() => { finish(); onClose(); }} onDelete={remove}
       onPatch={patch} onPreset={(preset) => selected && perform(() => { change(changePreset(selected, preset)); setMovePoints(false); })} onCount={changeCount}

@@ -3,10 +3,12 @@ import type { Page } from '@playwright/test';
 import { installRosFixture } from './rosFixture';
 import { testVehicles } from '../fixtures/vehicles';
 import { toUtm } from '../../src/map/coordinates';
+import { readMissionDocument } from '../../src/missions/missionFiles';
 
 const panel = (page: Page) => page.getByRole('region', { name: 'Mission design tools' });
 async function stored(page: Page) {
-  return page.evaluate(() => JSON.parse(localStorage.getItem('polar-missions-v1') ?? '{"missions":[]}').missions);
+  const text = await page.evaluate(() => localStorage.getItem('polar-missions-v1'));
+  return text ? readMissionDocument(text) : [];
 }
 async function openDesigner(page: Page) {
   await page.getByRole('button', { name: 'Mission', exact: true }).click();
@@ -17,7 +19,8 @@ test('mission tool precedes Measure and supports presets, parameters, multiple m
   await page.goto('/');
   await expect(page.getByRole('group', { name: 'Map tools' }).getByRole('button').nth(0)).toHaveText('Logbook');
   await expect(page.getByRole('group', { name: 'Map tools' }).getByRole('button').nth(1)).toHaveText('Mission');
-  await expect(page.getByRole('group', { name: 'Map tools' }).getByRole('button').nth(2)).toHaveText('Measure');
+  await expect(page.getByRole('group', { name: 'Map tools' }).getByRole('button').nth(2)).toHaveText('CPF');
+  await expect(page.getByRole('group', { name: 'Map tools' }).getByRole('button').nth(3)).toHaveText('Measure');
   await openDesigner(page);
   await expect(panel(page)).toContainText('5 segments');
   await expect(page.locator('.mission-handle')).toHaveCount(9);
@@ -64,9 +67,12 @@ test('map handles move, resize, rotate, and edit connected mission points withou
   await page.mouse.down(); await page.mouse.move(bounds.x + bounds.width / 2 + 65, bounds.y + bounds.height / 2 + 30, { steps: 8 }); await page.mouse.up();
   await expect.poll(async () => (await stored(page))[0].origin[0]).toBeGreaterThan(before.origin[0]);
   const moved = (await stored(page))[0];
+  const anchoredBefore = (await page.getByTestId('mission-resize-0').boundingBox())!;
   const resize = (await page.getByTestId('mission-resize-7').boundingBox())!;
   await page.mouse.move(resize.x + 5, resize.y + 5); await page.mouse.down(); await page.mouse.move(resize.x + 40, resize.y + 45, { steps: 5 }); await page.mouse.up();
   await expect.poll(async () => (await stored(page))[0].width).toBeGreaterThan(moved.width);
+  const anchoredAfter = (await page.getByTestId('mission-resize-0').boundingBox())!;
+  expect(anchoredAfter.x).toBeCloseTo(anchoredBefore.x, 0); expect(anchoredAfter.y).toBeCloseTo(anchoredBefore.y, 0);
   const rotate = (await page.getByTestId('mission-rotate').boundingBox())!;
   await page.mouse.move(rotate.x + 6, rotate.y + 6); await page.mouse.down(); await page.mouse.move(rotate.x + 70, rotate.y + 40, { steps: 6 }); await page.mouse.up();
   await expect.poll(async () => Math.abs((await stored(page))[0].rotation)).toBeGreaterThan(5);
@@ -191,6 +197,7 @@ test('designer stays reachable on small screens and JSON import restores preset 
   const documentText = JSON.stringify({ format: 'polar-missions', version: 1, missions: [mission] });
   await panel(page).getByLabel('Import mission', { exact: true }).setInputFiles({ name: 'saved.json', mimeType: 'application/json', buffer: Buffer.from(documentText) });
   await expect(panel(page).getByLabel('Preset', { exact: true })).toHaveValue('star');
+  await expect.poll(async () => (await stored(page)).length).toBe(2);
   const restored = await stored(page);
   expect(restored).toHaveLength(2); expect(restored[0].id).not.toBe(restored[1].id);
   expect(restored[0].segments).toEqual(restored[1].segments);

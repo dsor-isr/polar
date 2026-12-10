@@ -1,0 +1,122 @@
+import { expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { test } from './telemetryFixture';
+import { installRosFixture } from './rosFixture';
+
+test.use({ pathFollowing: true });
+async function openTelemetry(page: Page) {
+  await installRosFixture(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Select medusa02 on map' }).click();
+  const window = page.getByRole('region', { name: 'Telemetry for medusa02', exact: true });
+  await expect(window.getByLabel('Vehicle mission status', { exact: true })).toHaveText('Idle · 0');
+  await window.getByRole('button', { name: 'Expand vehicle telemetry' }).click();
+  await window.getByRole('button', { name: 'Path following', exact: true }).click();
+  const panel = window.getByRole('region', { name: 'Path-following telemetry', exact: true });
+  return { window, panel };
+}
+
+test('live PF services select methods, tune ordered gains, handle rejection and reset supported targets', async ({ page, telemetry }) => {
+  const { window, panel } = await openTelemetry(page);
+  await expect(panel.getByRole('checkbox', { name: 'Example data' })).toHaveCount(0);
+  await expect(panel.getByLabel('PF plot time window')).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Start PF', exact: false }).click();
+  await expect(panel.getByRole('complementary', { name: 'Path-following controller' })).toContainText('Path following · 6');
+  const tune = panel.getByRole('button', { name: 'Tune ILOS gains', exact: false });
+  await expect(tune).toBeEnabled();
+  await expect(panel.getByRole('button', { name: 'Review method change', exact: false })).toBeDisabled();
+  await tune.click();
+  const gains = page.getByRole('dialog', { name: 'Tune PF gains', exact: true });
+  await gains.getByLabel('delta', { exact: true }).fill('10');
+  await gains.getByLabel('ki', { exact: true }).fill('0.05');
+  telemetry.setPfResponse('reject');
+  await gains.getByRole('button', { name: 'Apply gains' }).click();
+  await expect(gains.getByRole('alert')).toContainText('PF rejected by controlled peer');
+  await expect(gains.getByLabel('delta', { exact: true })).toHaveValue('10');
+  telemetry.setPfResponse('success');
+  await gains.screenshot({ path: '/tmp/polar-pf-tuning-live.png' });
+  await gains.getByRole('button', { name: 'Apply gains' }).click();
+  await expect(gains).toHaveCount(0);
+  const calls = telemetry.requests.filter((request) => request.service === '/medusa02/path_following/UpdateGains');
+  expect(calls).toHaveLength(2); expect(calls[1].args).toEqual({ gains: [10, .05] });
+  await panel.getByRole('button', { name: 'Stop PF', exact: false }).click();
+  await expect(panel.getByRole('complementary', { name: 'Path-following controller' })).toContainText('Idle · 0');
+  await panel.getByLabel('PF method', { exact: true }).selectOption('breivik');
+  await panel.getByRole('button', { name: 'Review method change', exact: false }).click();
+  const method = page.getByRole('dialog', { name: 'Change PF method', exact: true });
+  await method.getByRole('button', { name: 'Change method', exact: true }).click();
+  await expect(method).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Tune Breivik gains', exact: false })).toBeDisabled();
+  await panel.getByRole('button', { name: 'Start PF', exact: false }).click();
+  await panel.locator('summary').click();
+  await panel.getByRole('button', { name: 'Review target reset' }).click();
+  const target = page.getByRole('dialog', { name: 'Reset virtual target', exact: true });
+  await target.getByLabel('New γ', { exact: true }).fill('1.5');
+  await target.getByRole('button', { name: 'Reset target', exact: true }).click();
+  await expect(target).toHaveCount(0);
+  expect(telemetry.requests.find((request) => request.service === '/medusa02/path_following/ResetVT')?.args).toEqual({ value: 1.5 });
+  await window.screenshot({ path: '/tmp/polar-pf-live.png' });
+});
+
+test('mission plots start at zero, persist through reopening and completion, and reset only for a new mission', async ({ page, telemetry }) => {
+  const { window, panel } = await openTelemetry(page);
+  await panel.getByRole('button', { name: 'Start PF', exact: false }).click();
+  const cross = panel.getByRole('region', { name: 'Cross-track error plot', exact: true });
+  await expect(cross.locator('.telemetry-chart-state')).toHaveAttribute('d', /^M/);
+  await expect(cross.locator('.telemetry-chart-ticks').filter({ hasText: /^0\.0 s$/ })).toBeVisible();
+  const read = () => fetch(`${telemetry.origin}/api/telemetry/vehicles/medusa02/path-following`).then((response) => response.json());
+  const first = await read();
+  telemetry.publish('/medusa02/mission_status', { data: 6 });
+  await expect.poll(async () => (await read()).samples.length).toBeGreaterThan(first.samples.length);
+  expect((await read()).run.id).toBe(first.run.id);
+  await cross.getByRole('button', { name: 'Expand Cross-track error plot', exact: true }).click();
+  const plot = page.getByRole('dialog', { name: 'Expanded path-following plot', exact: true });
+  await expect(plot).toContainText('Time since mission start');
+  const graph = plot.getByRole('img'); const box = (await graph.boundingBox())!;
+  expect(box.height).toBeGreaterThan(450);
+  await page.mouse.move(box.x + box.width * .3, box.y + box.height * .25); await page.mouse.down();
+  await page.mouse.move(box.x + box.width * .7, box.y + box.height * .75); await page.mouse.up();
+  await expect(plot.getByRole('button', { name: 'Back', exact: true })).toBeEnabled();
+  await page.keyboard.press('Escape'); await expect(plot).toHaveCount(0); await expect(panel).toBeVisible();
+  await panel.getByRole('button', { name: 'Stop PF', exact: false }).click();
+  await expect(panel).toContainText('Completed run');
+  const finished = await read();
+  await page.keyboard.press('Escape');
+  await expect(window.getByLabel('Vehicle mission status', { exact: true })).toHaveText('Idle · 0');
+  await window.getByRole('button', { name: 'Expand vehicle telemetry' }).click();
+  await expect(panel).toContainText('Completed run');
+  expect((await read()).run.id).toBe(finished.run.id);
+  await panel.getByRole('button', { name: 'Start PF', exact: false }).click();
+  await expect.poll(async () => (await read()).run.id).not.toBe(finished.run.id);
+  await panel.getByRole('checkbox', { name: 'Along-track error', exact: true }).uncheck();
+  await expect(panel.getByRole('region', { name: 'Along-track error plot', exact: true })).toHaveCount(0);
+});
+
+test('compact telemetry displays waypoint and unknown mission codes; PF plots fit a phone', async ({ page, telemetry }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { window, panel } = await openTelemetry(page);
+  await page.keyboard.press('Escape');
+  telemetry.publish('/medusa02/mission_status', { data: 4 });
+  await expect(window.getByLabel('Vehicle mission status', { exact: true })).toHaveText('Waypoint · 4');
+  telemetry.publish('/medusa02/mission_status', { data: 12 });
+  await expect(window.getByLabel('Vehicle mission status', { exact: true })).toHaveText('Unknown mode · 12');
+  await window.getByRole('button', { name: 'Expand vehicle telemetry' }).click();
+  await panel.getByRole('button', { name: 'Start PF', exact: false }).click();
+  const bounds = (await window.boundingBox())!;
+  expect(bounds.x).toBeGreaterThanOrEqual(0); expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  const tabs = window.getByRole('group', { name: 'Telemetry views' });
+  expect(await tabs.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  await panel.getByRole('button', { name: 'Expand Path parameter · γ plot', exact: true }).click();
+  const plot = page.getByRole('dialog', { name: 'Expanded path-following plot', exact: true });
+  await expect(plot.locator('.loop-inspector-readout .telemetry-reference')).toHaveCount(0);
+  await page.keyboard.press('Escape'); await expect(panel).toBeVisible();
+  await window.screenshot({ path: '/tmp/polar-pf-live-mobile.png' });
+});
+
+test('an active mission with no PF packets reports the missing debug stream', async ({ page, telemetry }) => {
+  const { panel } = await openTelemetry(page);
+  telemetry.pause();
+  await panel.getByRole('button', { name: 'Start PF', exact: false }).click();
+  await expect(panel.getByRole('alert')).toContainText('no PF debug data is arriving', { timeout: 10000 });
+  await expect(panel.getByRole('button', { name: 'Tune PF gains', exact: false })).toBeDisabled();
+});

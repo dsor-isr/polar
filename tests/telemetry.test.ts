@@ -132,7 +132,7 @@ test('read-only GCS collector keeps history without viewers, shares subscription
     const values = await Promise.all([read(), read(), read()]);
     assert.ok(values.every(isTelemetrySnapshot)); assert.equal(harness.connections(), 1);
     assert.equal(harness.requests.filter((entry) => entry.op === 'subscribe').length, 7);
-    assert.ok(harness.requests.every((entry) => entry.op === 'subscribe' || (entry.op === 'call_service' && entry.service === '/rosapi/topics')));
+    assert.ok(harness.requests.every((entry) => entry.op === 'subscribe' || (entry.op === 'call_service' && ['/rosapi/topics', '/rosapi/services'].includes(String(entry.service)))));
     const patch = (body: unknown, origin = harness.origin) => fetch(`${harness.origin}/api/telemetry/config`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', origin }, body: JSON.stringify(body) });
     assert.equal((await patch({ retentionSeconds: 29, rosbridgeUrl: harness.source })).status, 400);
     assert.equal((await patch({ retentionSeconds: 60, rosbridgeUrl: harness.source }, 'http://other.example')).status, 403);

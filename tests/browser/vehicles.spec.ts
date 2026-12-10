@@ -3,6 +3,33 @@ import { installRosFixture } from './rosFixture';
 
 test.beforeEach(async ({ page }) => { await installRosFixture(page); });
 
+test('compact telemetry resizes from every side, anchors opposite edges and remembers width and height', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button',{name:'Select medusa02 on map',exact:true}).click();
+  const panel=page.getByRole('region',{name:'Telemetry for medusa02',exact:true});
+  for(const [edge,dx,dy] of [['w',-80,0],['n',0,-25],['e',-30,0],['s',0,-40],['nw',20,15]] as const) {
+    const before=(await panel.boundingBox())!;
+    const handle=(await panel.locator(`[data-resize-edge="${edge}"]`).boundingBox())!;
+    await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);await page.mouse.down();
+    await page.mouse.move(handle.x+handle.width/2+dx,handle.y+handle.height/2+dy,{steps:6});await page.mouse.up();
+    const after=(await panel.boundingBox())!;
+    if(edge.includes('w')){expect(after.x).toBeCloseTo(before.x+dx,0);expect(after.x+after.width).toBeCloseTo(before.x+before.width,0);}
+    else expect(after.x).toBe(before.x);
+    if(edge.includes('n')){expect(after.y).toBeCloseTo(before.y+dy,0);expect(after.y+after.height).toBeCloseTo(before.y+before.height,0);}
+    else expect(after.y).toBe(before.y);
+    if(edge==='e')expect(after.width).toBeCloseTo(before.width+dx,0);
+    if(edge==='s')expect(after.height).toBeCloseTo(before.height+dy,0);
+  }
+  const saved=(await panel.boundingBox())!;
+  const handle=(await panel.locator('[data-resize-edge="e"]').boundingBox())!;
+  await page.mouse.move(handle.x+3,handle.y+40);await page.mouse.down();await page.mouse.move(handle.x+33,handle.y+40,{steps:3});
+  await page.keyboard.press('Escape');await page.mouse.up();await expect(panel).toBeVisible();expect(await panel.boundingBox()).toEqual(saved);
+  await panel.getByRole('button',{name:'Close vehicle telemetry',exact:true}).click();
+  await page.getByRole('button',{name:'Select medusa02 on map',exact:true}).click();
+  await expect.poll(()=>panel.boundingBox()).toEqual(saved);
+  await page.screenshot({path:'/tmp/polar-window-edge-resize.png'});
+});
+
 test('map markers select vehicles and display their telemetry', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

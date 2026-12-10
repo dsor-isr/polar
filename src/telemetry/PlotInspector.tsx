@@ -1,16 +1,15 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
-import type { ChannelHistory } from '../../shared/telemetry';
-import { loopChannels } from '../../shared/telemetry';
+import type { PlotDefinition, PlotHistory } from './plotTypes';
 import { plotPath, plotRange } from './plotGeometry';
 import { boxZoom, panPlot, plotTick, zoomPlot } from './plotViewport';
 import type { PlotPoint, PlotView } from './plotViewport';
 
-type Props = { history: ChannelHistory; endMs: number; seconds: number; onTune: () => void; canTune: boolean };
+type Props = { history: PlotHistory; definition: PlotDefinition; endMs: number; seconds: number; timeOriginMs?: number; onTune?: () => void; canTune?: boolean };
 type Gesture = { pointerId: number; kind: 'zoom' | 'pan'; start: PlotPoint; view: PlotView; moved: boolean };
 
-export function PlotInspector({ history, endMs, seconds, onTune, canTune }: Props) {
-  const definition = loopChannels.find((entry) => entry.id === history.channel)!;
+export function PlotInspector({ history, definition, endMs, seconds, timeOriginMs, onTune, canTune }: Props) {
+  const [stateLabel, referenceLabel] = definition.labels ?? ['State', 'Ref'];
   const canvasRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -23,7 +22,7 @@ export function PlotInspector({ history, endMs, seconds, onTune, canTune }: Prop
   const [hover, setHover] = useState<PlotPoint | null>(null);
   const clipId = useId();
   const helpId = useId();
-  const full = useMemo(() => ({ startMs: endMs - seconds * 1000, endMs, ...plotRange(history.samples, endMs - seconds * 1000, endMs) }), [history.samples, endMs, seconds]);
+  const full = useMemo(() => ({ startMs: timeOriginMs ?? endMs - seconds * 1000, endMs, ...plotRange(history.samples, timeOriginMs ?? endMs - seconds * 1000, endMs) }), [history.samples, endMs, seconds, timeOriginMs]);
   const view = viewport ?? full;
   const frame = useMemo(() => ({ left: size.width < 500 ? 64 : 82, right: size.width - 22, top: 22, bottom: size.height - 42 }), [size]);
   const width = frame.right - frame.left, height = frame.bottom - frame.top;
@@ -62,6 +61,7 @@ export function PlotInspector({ history, endMs, seconds, onTune, canTune }: Prop
   const latest = history.samples.at(-1);
   const spanSeconds = (view.endMs - view.startMs) / 1000;
   const relativeTime = (time: number) => {
+    if (timeOriginMs !== undefined) return `${((time - timeOriginMs) / 1000).toFixed(spanSeconds < 2 ? 3 : spanSeconds < 20 ? 2 : 1)} s`;
     const ago = (endMs - time) / 1000;
     return Math.abs(ago) < .0005 ? 'Now' : `−${ago.toFixed(spanSeconds < 2 ? 3 : spanSeconds < 20 ? 2 : 1)} s`;
   };
@@ -85,11 +85,11 @@ export function PlotInspector({ history, endMs, seconds, onTune, canTune }: Prop
     remember(view); setViewport({ startMs, endMs: Math.max(startMs + 1, finishMs), ...plotRange(samples, startMs, finishMs) });
   };
   return <section className="loop-inspector" aria-label={`${definition.title} plot inspector`}>
-    <div className="loop-inspector-heading"><h3>{definition.title} <small>{definition.unit}</small></h3><div className="telemetry-chart-legend"><span><i />State</span><span className="telemetry-reference"><i />Reference</span></div><button type="button" disabled={!canTune} onClick={onTune} aria-label={`Tune ${definition.title}`}>Tune</button></div>
+    <div className="loop-inspector-heading"><h3>{definition.title} <small>{definition.unit}</small></h3><div className="telemetry-chart-legend"><span><i />{stateLabel}</span>{referenceLabel && <span className="telemetry-reference"><i />{referenceLabel === 'Ref' ? 'Reference' : referenceLabel}</span>}</div>{onTune && <button type="button" disabled={!canTune} onClick={onTune} aria-label={`Tune ${definition.title}`}>Tune</button>}</div>
     <div className="loop-inspector-toolbar"><div role="group" aria-label="Plot interaction"><button type="button" aria-pressed={mode === 'zoom'} onClick={() => setMode('zoom')}>Box zoom</button><button type="button" aria-pressed={mode === 'pan'} onClick={() => setMode('pan')}>Pan</button></div>
       <button type="button" onClick={back} disabled={!undo.length}>Back</button><button type="button" onClick={fitData} disabled={!history.samples.length}>Fit data</button><button type="button" onClick={reset}>Reset view</button><span>{spanSeconds.toFixed(spanSeconds < 1 ? 3 : 2)} s window</span></div>
     <div ref={canvasRef} className="loop-inspector-canvas">
-      <svg ref={svgRef} width="100%" height="100%" viewBox={`0 0 ${size.width} ${size.height}`} role="img" tabIndex={0} aria-label={`${definition.title} state and reference over ${Number(spanSeconds.toFixed(3))} seconds`} aria-describedby={helpId}
+      <svg ref={svgRef} width="100%" height="100%" viewBox={`0 0 ${size.width} ${size.height}`} role="img" tabIndex={0} aria-label={`${definition.title} ${stateLabel}${referenceLabel ? ` and ${referenceLabel}` : ''} over ${Number(spanSeconds.toFixed(3))} seconds`} aria-describedby={helpId}
         className={mode === 'pan' ? 'is-panning' : ''} onContextMenu={(event) => event.preventDefault()} onDoubleClick={reset}
         onPointerDown={(event) => {
           if (gesture.current || event.button !== 0 && event.button !== 1) return;
@@ -125,9 +125,9 @@ export function PlotInspector({ history, endMs, seconds, onTune, canTune }: Prop
           {selection && <rect className="loop-zoom-selection" x={frame.left + Math.min(selection.from.x, selection.to.x) * width} y={frame.top + Math.min(selection.from.y, selection.to.y) * height} width={Math.abs(selection.from.x - selection.to.x) * width} height={Math.abs(selection.from.y - selection.to.y) * height} />}
         </g>
       </svg>
-      {!paths.state && !paths.reference && <p className="loop-inspector-empty">No state or reference in this interval</p>}
+      {!paths.state && !paths.reference && <p className="loop-inspector-empty">No samples in this interval</p>}
     </div>
-    <div className="loop-inspector-readout"><span>{nearest ? relativeTime(nearest.receivedAtMs) : 'At capture'}</span><span>State <strong>{value((nearest ?? latest)?.state)}</strong></span><span className="telemetry-reference">Ref <strong>{value((nearest ?? latest)?.reference)}</strong></span><span>{definition.unit}</span></div>
+    <div className="loop-inspector-readout"><span>{nearest ? relativeTime(nearest.receivedAtMs) : 'At capture'}</span><span>{stateLabel} <strong>{value((nearest ?? latest)?.state)}</strong></span>{referenceLabel && <span className="telemetry-reference">{referenceLabel} <strong>{value((nearest ?? latest)?.reference)}</strong></span>}<span>{definition.unit}</span></div>
     <p id={helpId} className="loop-inspector-help">Drag a box to zoom · Shift+drag or middle mouse to pan · Wheel to zoom · Double-click to reset · Esc to close<span>Keyboard: + / − zoom, arrows pan, Home resets</span></p>
   </section>;
 }

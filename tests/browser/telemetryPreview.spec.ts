@@ -23,6 +23,28 @@ async function openTelemetry(page: Page) {
   return { telemetry: page.getByRole('region', { name: `Telemetry for ${vehicle.name}`, exact: true }), commands };
 }
 
+test('expanded telemetry resizes from top and left with fixed opposite edges and preserves its compact layout', async ({ page }) => {
+  const {telemetry}=await openTelemetry(page);
+  const compact=await telemetry.boundingBox();
+  await telemetry.getByRole('button',{name:'Expand vehicle telemetry',exact:true}).click();
+  for(const [edge,dx,dy] of [['w',60,0],['n',0,30],['e',-100,0],['s',0,-60],['nw',25,20]] as const) {
+    const before=(await telemetry.boundingBox())!;
+    const handle=(await telemetry.locator(`[data-resize-edge="${edge}"]`).boundingBox())!;
+    await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height*.3);await page.mouse.down();
+    await page.mouse.move(handle.x+handle.width/2+dx,handle.y+handle.height*.3+dy,{steps:6});await page.mouse.up();
+    const after=(await telemetry.boundingBox())!;
+    if(edge.includes('w')){expect(after.x).toBeCloseTo(before.x+dx,0);expect(after.x+after.width).toBeCloseTo(before.x+before.width,0);}
+    if(edge.includes('n')){expect(after.y).toBeCloseTo(before.y+dy,0);expect(after.y+after.height).toBeCloseTo(before.y+before.height,0);}
+    if(edge==='e'){expect(after.x).toBe(before.x);expect(after.width).toBeCloseTo(before.width+dx,0);}
+    if(edge==='s'){expect(after.y).toBe(before.y);expect(after.height).toBeCloseTo(before.height+dy,0);}
+  }
+  const expanded=await telemetry.boundingBox();
+  await telemetry.getByRole('button',{name:'Collapse vehicle telemetry',exact:true}).click();
+  await expect.poll(()=>telemetry.boundingBox()).toEqual(compact);
+  await telemetry.getByRole('button',{name:'Expand vehicle telemetry',exact:true}).click();
+  await expect.poll(()=>telemetry.boundingBox()).toEqual(expanded);
+});
+
 test('telemetry toolbar previews actions without vehicle commands and opens existing settings', async ({ page }) => {
   const { telemetry, commands } = await openTelemetry(page);
   await expect(telemetry.getByRole('group', { name: 'Telemetry views' })).toHaveCount(0);

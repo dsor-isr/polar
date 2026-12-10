@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { WindowResizeHandles } from '../windows/WindowResizeHandles';
 import { exportLogbook, isId, MAX_ENTRY_TEXT } from '../../shared/logbook';
 import type { Logbook } from '../../shared/logbook';
 import { saveLogbook } from './logbookClient';
@@ -25,7 +26,7 @@ export function LogbookWindow({ open, onClose, standalone = false, initial = nul
   const [storageWarning, setStorageWarning] = useState(false);
   const [search, setSearch] = useState('');
   const [position, setPosition] = useState({ x: 40, y: 32 });
-  const sizeRef = useRef({ width: 760, height: 650 });
+  const [size, setSize] = useState({ width: 760, height: 650 });
   const panelRef = useRef<HTMLElement>(null);
   const dragRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const detachCleanup = useRef<(() => void) | null>(null);
@@ -53,14 +54,21 @@ export function LogbookWindow({ open, onClose, standalone = false, initial = nul
     if (!open) return;
     const previousFocus = document.activeElement;
     panelRef.current?.focus();
-    const observer = new ResizeObserver(() => {
+    const fitWindow = () => {
       const panel = panelRef.current;
       if (!standalone) {
-        if (panel) sizeRef.current = { width: panel.offsetWidth, height: panel.offsetHeight };
+        const parent = panel?.parentElement;
+        if (parent) setSize(current => {
+          const width = Math.min(current.width, parent.clientWidth - 16), height = Math.min(current.height, parent.clientHeight - 16);
+          return current.width === width && current.height === height ? current : { width, height };
+        });
         setPosition((previous) => { const next = clamp(previous.x, previous.y); return next.x === previous.x && next.y === previous.y ? previous : next; });
       }
-    });
-    if (panelRef.current) observer.observe(panelRef.current);
+    };
+    fitWindow();
+    // Sizes are owned by the resize handles. Observing the panel itself would
+    // feed a previous animation frame's DOM size back into the next drag step.
+    const observer = new ResizeObserver(fitWindow);
     if (panelRef.current?.parentElement) observer.observe(panelRef.current.parentElement);
     return () => { observer.disconnect(); if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus(); };
   }, [open, standalone]);
@@ -88,7 +96,7 @@ export function LogbookWindow({ open, onClose, standalone = false, initial = nul
 
   if (!open) return null;
   return <section ref={panelRef} className={`logbook-window${standalone ? ' is-standalone' : ''}`} aria-label="Logbook" tabIndex={-1}
-    style={standalone ? undefined : { left: position.x, top: position.y, width: sizeRef.current.width, height: sizeRef.current.height }}
+    style={standalone ? undefined : { left: position.x, top: position.y, width: size.width, height: size.height }}
     onKeyDown={(event) => { if (!standalone && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); } }}>
     <div className="logbook-header">
       {standalone ? <h1 className="logbook-page-title">Logbook</h1> : <button type="button" className="logbook-drag" aria-label="Move logbook window" onPointerDown={(event) => {
@@ -181,5 +189,7 @@ export function LogbookWindow({ open, onClose, standalone = false, initial = nul
         <p className="logbook-footer">Saved on the Polar host · All times shown in your local timezone</p>
       </> : !sync.error && <p className="logbook-empty">{sync.loaded ? 'Create a logbook to begin recording this field trial.' : 'Loading shared logbooks…'}</p>}
     </div>
+    {!standalone && <WindowResizeHandles targetRef={panelRef} label="logbook" minWidth={340} minHeight={300} padding={8}
+      onResize={rect => { setPosition({ x: rect.x, y: rect.y }); setSize({ width: rect.width, height: rect.height }); }} />}
   </section>;
 }

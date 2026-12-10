@@ -4,10 +4,11 @@ import { loopStatusFixture } from '../fixtures/telemetry';
 import { testVehicles } from '../fixtures/vehicles';
 
 type TestTelemetry = Awaited<ReturnType<typeof telemetryServer>> & { pause: () => void };
-export const test = base.extend<{ telemetry: TestTelemetry }>({
-  telemetry: [async ({ context }, use) => {
-    const harness = await telemetryServer();
-    await waitFor(() => harness.subscribed().size === 7);
+export const test = base.extend<{ telemetry: TestTelemetry; pathFollowing: boolean }>({
+  pathFollowing: [false, { option: true }],
+  telemetry: [async ({ context, pathFollowing }, use) => {
+    const harness = await telemetryServer({ pathFollowing });
+    await waitFor(() => harness.subscribed().size === (pathFollowing ? 9 : 7));
     let tick = 0;
     const timer = setInterval(() => {
       harness.publish('/medusa02/inner_loop/status', loopStatusFixture);
@@ -20,6 +21,11 @@ export const test = base.extend<{ telemetry: TestTelemetry }>({
       harness.publish('/medusa02/inner_loop/ref/angular_velocity', { x: 0, y: 0, z: 0 });
       harness.publish('/medusa02/inner_loop/ref/depth', { data: 2 });
       harness.publish('/medusa02/inner_loop/ref/altitude', { data: 5 });
+      const pf = harness.pfState();
+      if (pathFollowing && pf.mission === 6) harness.publish('/medusa02/path_following/debug', {
+        algorithm: pf.method, cross_track_error: Math.sin(tick / 9), along_track_error: Math.cos(tick / 12) * .5,
+        yaw: Math.PI / 2 + Math.sin(tick / 15) * .1, psi: Math.PI / 2, gamma: tick / 100,
+      });
       tick++;
     }, 100);
     // Both browsers use the actual shared GCS API/collector, with an isolated ROS peer.

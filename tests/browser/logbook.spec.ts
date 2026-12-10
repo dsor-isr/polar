@@ -13,6 +13,26 @@ async function open(page: Page) {
   await page.getByRole('button', { name: 'Logbook', exact: true }).click();
   await expect(windowFor(page)).toBeVisible();
 }
+
+test('floating logbook resizes from every edge and retains its bounds after reopening', async ({ page }) => {
+  await open(page);const panel=windowFor(page);
+  for(const [edge,dx,dy] of [['w',25,0],['n',0,25],['e',-70,0],['s',0,-60],['nw',20,15]] as const) {
+    const before=(await panel.boundingBox())!;
+    const handle=(await panel.locator(`[data-resize-edge="${edge}"]`).boundingBox())!;
+    await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height*.3);await page.mouse.down();
+    await page.mouse.move(handle.x+handle.width/2+dx,handle.y+handle.height*.3+dy,{steps:6});await page.mouse.up();
+    const after=(await panel.boundingBox())!;
+    if(edge.includes('w')){expect(after.x).toBeCloseTo(before.x+dx,0);expect(after.x+after.width).toBeCloseTo(before.x+before.width,0);}
+    if(edge.includes('n')){expect(after.y).toBeCloseTo(before.y+dy,0);expect(after.y+after.height).toBeCloseTo(before.y+before.height,0);}
+    if(edge==='e'){expect(after.x).toBe(before.x);expect(after.width).toBeCloseTo(before.width+dx,0);}
+    if(edge==='s'){expect(after.y).toBe(before.y);expect(after.height).toBeCloseTo(before.height+dy,0);}
+  }
+  const grip=panel.locator('[data-resize-edge="w"]');await grip.focus();
+  const before=(await panel.boundingBox())!;await page.keyboard.press('ArrowLeft');
+  expect((await panel.boundingBox())!.width).toBe(before.width+20);
+  const saved=await panel.boundingBox();await page.keyboard.press('Escape');await expect(panel).toHaveCount(0);
+  await page.getByRole('button',{name:'Logbook',exact:true}).click();await expect.poll(()=>panel.boundingBox()).toEqual(saved);
+});
 async function createTrial(page: Page) {
   const panel = windowFor(page);
   await panel.getByRole('button', { name: 'New logbook', exact: true }).click();
