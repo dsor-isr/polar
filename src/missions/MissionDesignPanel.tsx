@@ -3,6 +3,7 @@ import type { ChangeEvent, PointerEvent } from 'react';
 import { missionStats, PRESETS } from './missions';
 import type { Mission, Preset } from './missions';
 import type { Vehicle } from '../vehicles/vehicles';
+import { useWorkspaceWindow, windowPosition } from '../windows/WindowWorkspace';
 
 type Props = {
   missions: Mission[]; selected: Mission | undefined; vehicles: Vehicle[]; drawing: boolean; movePoints: boolean; message: string | null;
@@ -26,24 +27,15 @@ export function MissionDesignPanel(props: Props) {
   const [position, setPosition] = useState({ x: 48, y: 46 });
   const panelRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
-  const clamp = (x: number, y: number) => {
-    const panel = panelRef.current, parent = panel?.parentElement;
-    if (!panel || !parent) return { x, y };
-    return { x: Math.max(0, Math.min(x, parent.clientWidth - panel.offsetWidth)), y: Math.max(0, Math.min(y, parent.clientHeight - Math.min(panel.offsetHeight, parent.clientHeight))) };
-  };
-  useEffect(() => {
-    const observer = new ResizeObserver(() => setPosition((p) => { const next = clamp(p.x, p.y); return next.x === p.x && next.y === p.y ? p : next; }));
-    if (panelRef.current) observer.observe(panelRef.current);
-    if (panelRef.current?.parentElement) observer.observe(panelRef.current.parentElement);
-    return () => observer.disconnect();
-  }, []);
+  const area = useWorkspaceWindow(panelRef, true, { kind: 'planner', position, minimum: { width: 1, height: 1 }, placement: 'left', onLayout: rect => setPosition({ x: rect.x, y: rect.y }) });
+  const clamp = (x: number, y: number) => panelRef.current ? windowPosition(panelRef.current, x, y) : { x, y };
   const move = (event: PointerEvent<HTMLButtonElement>) => {
     const drag = dragRef.current;
     if (drag) setPosition(clamp(drag.left + event.clientX - drag.x, drag.top + event.clientY - drag.y));
   };
   const stats = mission && missionStats(mission);
   const countLabel = mission?.preset === 'star' ? 'Edges' : mission?.preset.startsWith('lawnmower') ? 'Legs' : 'Turns';
-  return <div ref={panelRef} className="mission-design-panel" role="region" aria-label="Mission design tools" style={{ left: position.x, top: position.y }}>
+  return <div ref={panelRef} className="mission-design-panel" data-workspace-window="planner" role="region" aria-label="Mission design tools" style={{ left: position.x - area.x, top: position.y - area.y }}>
     <div className="mission-panel-header">
       <button type="button" className="mission-panel-drag" onPointerDown={(event) => {
         if (event.button !== 0) return;

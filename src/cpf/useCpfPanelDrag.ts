@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, RefObject } from 'react';
+import { useWorkspaceWindow, windowPosition } from '../windows/WindowWorkspace';
 
 type Position = { x: number; y: number };
 const storageKey = 'polar-cpf-panel-position.v1';
@@ -16,14 +17,12 @@ export function useCpfPanelDrag(panelRef: RefObject<HTMLElement | null>, active:
   const [position, setPosition] = useState<Position | null>(readPosition);
   const [moving, setMoving] = useState(false);
   const drag = useRef<{ pointerId: number; element: HTMLElement; clientX: number; clientY: number; start: Position; original: Position | null } | null>(null);
-  const clamp = useCallback((value: Position): Position => {
-    const panel = panelRef.current, parent = panel?.parentElement;
-    return panel && parent ? { x: Math.max(0, Math.min(value.x, parent.clientWidth - panel.offsetWidth)), y: Math.max(0, Math.min(value.y, parent.clientHeight - panel.offsetHeight)) } : value;
-  }, [panelRef]);
+  const area = useWorkspaceWindow(panelRef, active, { kind: 'planner', position, minimum: { width: 1, height: 1 }, placement: matchMedia('(max-width: 700px)').matches ? 'bottom-left' : 'left', onLayout: rect => setPosition({ x: rect.x, y: rect.y }) });
+  const clamp = (value: Position): Position => panelRef.current ? windowPosition(panelRef.current, value.x, value.y) : value;
   const currentPosition = (): Position => {
     const panel = panelRef.current!, parent = panel.parentElement!;
     const box = panel.getBoundingClientRect(), container = parent.getBoundingClientRect();
-    return { x: box.left - container.left, y: box.top - container.top };
+    return { x: box.left - container.left + parent.offsetLeft, y: box.top - container.top + parent.offsetTop };
   };
   const finish = useCallback((cancel: boolean) => {
     const current = drag.current;
@@ -35,19 +34,10 @@ export function useCpfPanelDrag(panelRef: RefObject<HTMLElement | null>, active:
   }, []);
   useEffect(() => {
     if (!active) return;
-    const panel = panelRef.current, parent = panel?.parentElement;
-    if (!panel || !parent) return;
-    const resize = () => setPosition(previous => {
-      if (!previous) return previous;
-      const next = clamp(previous);
-      return next.x === previous.x && next.y === previous.y ? previous : next;
-    });
-    resize();
-    const observer = new ResizeObserver(resize); observer.observe(panel); observer.observe(parent);
     const blur = () => finish(true);
     window.addEventListener('blur', blur);
-    return () => { observer.disconnect(); window.removeEventListener('blur', blur); finish(true); };
-  }, [active, panelRef, clamp, finish]);
+    return () => { window.removeEventListener('blur', blur); finish(true); };
+  }, [active, finish]);
   useEffect(() => {
     try { if (position) localStorage.setItem(storageKey, JSON.stringify(position)); else localStorage.removeItem(storageKey); } catch { /* Movement still works without persistence. */ }
   }, [position]);
@@ -75,6 +65,6 @@ export function useCpfPanelDrag(panelRef: RefObject<HTMLElement | null>, active:
       setPosition(clamp({ x: previous.x + (event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0), y: previous.y + (event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0) }));
     }
   };
-  return { moving, style: position ? { left: position.x, top: position.y, bottom: 'auto' as const } : undefined,
+  return { moving, style: position ? { left: position.x - area.x, top: position.y - area.y, bottom: 'auto' as const } : undefined,
     headerProps: { onPointerDown, onPointerMove, onPointerUp: () => finish(false), onPointerCancel: () => finish(true), onLostPointerCapture: () => finish(true) }, onKeyDown };
 }

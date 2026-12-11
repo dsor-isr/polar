@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { NavigationTelemetry } from './NavigationTelemetry';
 import { InnerLoopPanel } from '../telemetry/InnerLoopPanel';
@@ -6,6 +6,7 @@ import { PathFollowingPanel } from '../telemetry/PathFollowingPanel';
 import { usePathFollowingHistory } from '../telemetry/usePathFollowingHistory';
 import { missionStatusName } from '../../shared/pathFollowing';
 import { WindowResizeHandles } from '../windows/WindowResizeHandles';
+import { useWorkspaceWindow, windowPosition, windowRectFromLocal } from '../windows/WindowWorkspace';
 import type { Vehicle } from './vehicles';
 
 type Props = {
@@ -14,7 +15,6 @@ type Props = {
   status: string;
   now: number;
   pinned: boolean;
-  initialOffset: number;
   zIndex: number;
   escapeEnabled: boolean;
   onFocus: () => void;
@@ -27,8 +27,8 @@ type Props = {
   diveDisabledReason: string | null;
 };
 
-function readLayout(key: string, offset: number): { position: { x: number; y: number } | null; height: number; width: number } {
-  const fallback = { position: null, height: 490, width: 370 };
+function readLayout(key: string): { position: { x: number; y: number } | null; height: number; width: number } {
+  const fallback = { position: null, height: 340, width: 370 };
   try {
     const ownLayout = localStorage.getItem(key);
     // Carry forward the previous single-window preference for newly opened vehicles.
@@ -37,19 +37,11 @@ function readLayout(key: string, offset: number): { position: { x: number; y: nu
       || !('x' in saved) || typeof saved.x !== 'number' || !Number.isFinite(saved.x) || saved.x < 0
       || !('y' in saved) || typeof saved.y !== 'number' || !Number.isFinite(saved.y) || saved.y < 0
       || !('height' in saved) || typeof saved.height !== 'number' || !Number.isFinite(saved.height) || saved.height < 180) return fallback;
-    return { position: { x: Math.max(0, saved.x - (ownLayout ? 0 : offset)), y: saved.y + (ownLayout ? 0 : offset) }, height: saved.height, width: 'width' in saved && typeof saved.width === 'number' && Number.isFinite(saved.width) && saved.width >= 180 ? saved.width : 370 };
+    return { position: { x: Math.max(0, saved.x), y: saved.y }, height: saved.height, width: 'width' in saved && typeof saved.width === 'number' && Number.isFinite(saved.width) && saved.width >= 180 ? saved.width : 370 };
   } catch {
     // Layout preferences are optional if browser storage is unavailable or invalid.
     return fallback;
   }
-}
-
-function boundedPosition(element: HTMLElement, x: number, y: number) {
-  const parent = element.parentElement!;
-  return {
-    x: Math.max(0, Math.min(x, parent.clientWidth - element.offsetWidth)),
-    y: Math.max(0, Math.min(y, parent.clientHeight - element.offsetHeight)),
-  };
 }
 
 function VehicleCameraView({ expanded = false }: { expanded?: boolean }) {
@@ -58,13 +50,12 @@ function VehicleCameraView({ expanded = false }: { expanded?: boolean }) {
   </section>;
 }
 
-export function VehicleTelemetry({ vehicle, onClose, status, now, pinned, initialOffset, zIndex, escapeEnabled, onFocus, onTogglePin, onOpenSettings, onStop, canStop, onDive, surfaceAction, diveDisabledReason }: Props) {
+export function VehicleTelemetry({ vehicle, onClose, status, now, pinned, zIndex, escapeEnabled, onFocus, onTogglePin, onOpenSettings, onStop, canStop, onDive, surfaceAction, diveDisabledReason }: Props) {
   const navigation = vehicle.navigation;
   const windowRef = useRef<HTMLElement>(null);
   const dragRef = useRef<{ pointerId: number; clientX: number; clientY: number; x: number; y: number } | null>(null);
   const layoutKey = `polar.telemetry-window.v2:${encodeURIComponent(vehicle.id)}`;
-  const [offset] = useState(initialOffset);
-  const [savedLayout] = useState(() => readLayout(layoutKey, offset));
+  const [savedLayout] = useState(() => readLayout(layoutKey));
   const [position, setPosition] = useState(savedLayout.position);
   const [height, setHeight] = useState(savedLayout.height);
   const [width, setWidth] = useState(savedLayout.width);
@@ -104,40 +95,20 @@ export function VehicleTelemetry({ vehicle, onClose, status, now, pinned, initia
     }
   }, [position, width, height, layoutKey]);
 
-  useLayoutEffect(() => {
-    const element = windowRef.current!;
-    // Keep the window reachable after resizing the browser or toggling the list.
-    const fitWindow = () => {
-      if (expanded) {
-        const parent = element.parentElement!;
-        setExpandedLayout((current) => {
-          const margin = parent.clientWidth < 380 ? 0 : 16;
-          const width = Math.min(current?.width ?? 1160, parent.clientWidth - margin * 2);
-          const height = Math.min(current?.height ?? 740, parent.clientHeight - 32);
-          const x = Math.max(0, Math.min(current?.x ?? margin, parent.clientWidth - width));
-          const y = Math.max(0, Math.min(current?.y ?? 16, parent.clientHeight - height));
-          return current?.x === x && current.y === y && current.width === width && current.height === height ? current : { x, y, width, height };
-        });
-        return;
-      }
-      setWidth(current => Math.min(Math.max(370, current), element.parentElement!.clientWidth));
-      setHeight(current => Math.min(current, element.parentElement!.clientHeight - 24));
-      setPosition((current) => {
-        const next = boundedPosition(element, current?.x ?? element.parentElement!.clientWidth - element.offsetWidth - 26 - offset, current?.y ?? 44 + offset);
-        return current?.x === next.x && current?.y === next.y ? current : next;
-      });
-    };
-    fitWindow();
-    const observer = new ResizeObserver(fitWindow);
-    observer.observe(element.parentElement!);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [expanded]);
+  const area = useWorkspaceWindow(windowRef, true, {
+    kind: expanded ? 'expanded' : 'compact', position: expanded ? expandedLayout : position,
+    size: expanded ? { width: expandedLayout?.width ?? 1160, height: expandedLayout?.height ?? 740 } : { width, height },
+    minimum: { width: expanded ? 640 : 370, height: expanded ? 300 : 180 }, placement: expanded ? 'center' : 'right',
+    onLayout: rect => {
+      if (expanded) setExpandedLayout(rect);
+      else { setPosition({ x: rect.x, y: rect.y }); setWidth(rect.width); setHeight(rect.height); }
+    },
+  });
 
   const startDrag = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;
     const element = windowRef.current!;
-    dragRef.current = { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY, x: element.offsetLeft, y: element.offsetTop };
+    dragRef.current = { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY, x: element.offsetLeft + element.parentElement!.offsetLeft, y: element.offsetTop + element.parentElement!.offsetTop };
     event.currentTarget.setPointerCapture(event.pointerId);
     event.preventDefault();
   };
@@ -149,7 +120,7 @@ export function VehicleTelemetry({ vehicle, onClose, status, now, pinned, initia
   };
 
   const moveTo = (x: number, y: number) => {
-    const next = boundedPosition(windowRef.current!, x, y);
+    const next = windowPosition(windowRef.current!, x, y);
     if (expanded) setExpandedLayout((current) => current ? { ...current, ...next } : current);
     else setPosition(next);
   };
@@ -160,11 +131,11 @@ export function VehicleTelemetry({ vehicle, onClose, status, now, pinned, initia
     if (!offset) return;
     event.preventDefault();
     const element = windowRef.current!;
-    moveTo(element.offsetLeft + offset[0], element.offsetTop + offset[1]);
+    moveTo(element.offsetLeft + element.parentElement!.offsetLeft + offset[0], element.offsetTop + element.parentElement!.offsetTop + offset[1]);
   };
 
   return (
-    <section ref={windowRef} className={`vehicle-telemetry${expanded ? ' is-expanded' : ''}`} aria-label={`Telemetry for ${vehicle.name}`} onPointerDownCapture={onFocus} onFocusCapture={onFocus} style={expanded ? { left: expandedLayout?.x ?? 16, top: expandedLayout?.y ?? 16, width: expandedLayout?.width, height: expandedLayout?.height ?? 'calc(100% - 32px)', zIndex } : { left: position?.x, top: position?.y, width, height, zIndex }}>
+    <section ref={windowRef} className={`vehicle-telemetry${expanded ? ' is-expanded' : ''}`} data-workspace-window={expanded ? 'expanded' : 'compact'} aria-label={`Telemetry for ${vehicle.name}`} onPointerDownCapture={onFocus} onFocusCapture={onFocus} style={expanded ? { left: expandedLayout ? expandedLayout.x - area.x : 16, top: expandedLayout ? expandedLayout.y - area.y : 16, width: expandedLayout?.width, height: expandedLayout?.height ?? 'calc(100% - 32px)', zIndex } : { left: position ? position.x - area.x : undefined, top: position ? position.y - area.y : undefined, width, height, zIndex }}>
       <div className="telemetry-header">
         <button type="button" className="telemetry-drag-handle" aria-label="Move vehicle telemetry" title="Drag to move, or focus and use arrow keys" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }} onLostPointerCapture={() => { dragRef.current = null; }} onKeyDown={moveWithKeyboard}>⠿</button>
         {expanded && <h2 className="telemetry-header-name" title={vehicle.name}><span className="vehicle-color" style={{ background: vehicle.color }} /><span>{vehicle.name}</span></h2>}
@@ -220,7 +191,8 @@ export function VehicleTelemetry({ vehicle, onClose, status, now, pinned, initia
       <WindowResizeHandles key={expanded ? 'expanded' : 'compact'} targetRef={windowRef} label={expanded ? 'expanded vehicle telemetry' : 'vehicle telemetry'}
         minWidth={expanded ? 640 : 370} minHeight={expanded ? 300 : 180}
         labels={expanded ? { se: 'Resize expanded vehicle telemetry' } : { s: 'Resize vehicle telemetry height' }}
-        onResize={rect => {
+        onResize={local => {
+          const rect = windowRectFromLocal(windowRef.current!, local);
           if (expanded) setExpandedLayout(rect);
           else { setPosition({ x: rect.x, y: rect.y }); setWidth(rect.width); setHeight(rect.height); }
         }} />

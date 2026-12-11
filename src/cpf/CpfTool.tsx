@@ -133,8 +133,8 @@ export function CpfTool({ map, active, vehicles, missions, onClose }: Props) {
     const size = map.getSize() ?? [800, 600], mobile = size[0] < 700;
     const bounds = [Infinity, Infinity, -Infinity, -Infinity];
     for (const point of points) { bounds[0] = Math.min(bounds[0], point[0]); bounds[1] = Math.min(bounds[1], point[1]); bounds[2] = Math.max(bounds[2], point[0]); bounds[3] = Math.max(bounds[3], point[1]); }
-    const panel = panelRef.current, container = panel?.parentElement;
-    const box = panel?.getBoundingClientRect(), parentBox = container?.getBoundingClientRect();
+    const panel = panelRef.current;
+    const box = panel?.getBoundingClientRect(), parentBox = map.getViewport()?.getBoundingClientRect();
     // Leave room for the bottom map attribution and the rotation handle above.
     const padding = [40, 40, 65, 40];
     if (box && parentBox) {
@@ -220,7 +220,7 @@ export function CpfTool({ map, active, vehicles, missions, onClose }: Props) {
   const stats = generated[0] ? missionStats(generated[0]) : null;
   return <>
     <MissionMap map={map} label="CPF fleet paths" missions={generated.length ? generated : [reference]} selectedId={null} editingMission={reference} colors={generated.length ? colors : { [reference.id]: '#91a7ad' }} active={active && !busy} movePoints={false} drawing={false} drawingAnchor={null} preview={[]} onSelect={() => {}} onChange={edit} onError={setError} />
-    {active && <section ref={panelRef} className="cpf-tool" style={panelDrag.style} data-moving={panelDrag.moving ? 'true' : undefined} aria-label="Cooperative mission tool">
+    {active && <section ref={panelRef} className="cpf-tool" data-workspace-window="planner" style={panelDrag.style} data-moving={panelDrag.moving ? 'true' : undefined} aria-label="Cooperative mission tool">
       <div className="cpf-heading" {...panelDrag.headerProps}><button type="button" className="cpf-panel-drag" aria-label="Move fleet planner" title="Drag to move the window, or use arrow keys" onKeyDown={panelDrag.onKeyDown}>⠿</button><div><span className="cpf-eyebrow">FLEET PLANNER</span><h2>Cooperative mission</h2></div><button disabled={busy} onClick={onClose} aria-label="Close CPF tool">×</button></div>
       <div className="cpf-content">
         <div className="cpf-file-actions"><input aria-label="Fleet mission name" maxLength={200} disabled={busy} value={reference.name} onChange={event => edit({ ...reference, name: event.target.value })} />

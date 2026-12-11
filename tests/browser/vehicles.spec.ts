@@ -1,13 +1,77 @@
 import { expect, test } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { installRosFixture } from './rosFixture';
 
 test.beforeEach(async ({ page }) => { await installRosFixture(page); });
+
+test('new telemetry uses free right-hand corners and Arrange restores a non-overlapping layout', async ({ page }) => {
+  await page.goto('/');
+  const panels: Locator[]=[];
+  for(const id of ['medusa01','medusa02','medusa03']){
+    await page.getByRole('button',{name:`Select ${id} on map`,exact:true}).click();
+    const panel=page.getByRole('region',{name:`Telemetry for ${id}`,exact:true});panels.push(panel);
+    await panel.getByRole('button',{name:'Pin vehicle telemetry',exact:true}).click();
+  }
+  const area=(await page.locator('.window-workspace').boundingBox())!;
+  const bounds=await Promise.all(panels.map(async panel=>(await panel.boundingBox())!));
+  expect(bounds[0].x+bounds[0].width).toBeCloseTo(area.x+area.width-12,0);
+  expect(bounds[0].y).toBeCloseTo(area.y+12,0);
+  expect(bounds[1].x).toBe(bounds[0].x);
+  expect(bounds[1].y+bounds[1].height).toBeCloseTo(area.y+area.height-12,0);
+  expect(bounds[2].x).toBeLessThan(bounds[0].x);
+  const overlap=(a:typeof area,b:typeof area)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
+  for(let i=0;i<bounds.length;i++)for(let j=i+1;j<bounds.length;j++)expect(overlap(bounds[i],bounds[j])).toBe(false);
+  const handle=(await panels[2].getByRole('button',{name:'Move vehicle telemetry',exact:true}).boundingBox())!;
+  await page.mouse.move(handle.x+7,handle.y+7);await page.mouse.down();
+  await page.mouse.move(handle.x+7+bounds[0].x-bounds[2].x,handle.y+7+bounds[0].y-bounds[2].y,{steps:6});await page.mouse.up();
+  await page.getByRole('button',{name:'Arrange windows',exact:true}).click();
+  const arranged=await Promise.all(panels.map(async panel=>(await panel.boundingBox())!));
+  for(let i=0;i<arranged.length;i++)for(let j=i+1;j<arranged.length;j++)expect(overlap(arranged[i],arranged[j])).toBe(false);
+  const docked=[...arranged].sort((a,b)=>b.x-a.x||a.y-b.y);
+  expect(docked[0].x+docked[0].width).toBeCloseTo(area.x+area.width,0);
+  expect(docked[0].y).toBeCloseTo(area.y,0);
+  expect(docked[0].height).toBeCloseTo(area.height/2,0);
+  expect(docked[1].y).toBeCloseTo(area.y+area.height/2,0);
+  expect(docked[1].y+docked[1].height).toBeCloseTo(area.y+area.height,0);
+  expect(docked[2].x+docked[2].width).toBeCloseTo(docked[0].x,0);
+  for(const panel of panels)await expect(panel.getByRole('button',{name:'Pin vehicle telemetry',exact:true})).toHaveAttribute('aria-pressed','true');
+  await page.screenshot({path:'/tmp/polar-window-arranged.png'});
+  const saved=await panels[0].boundingBox();
+  await panels[0].getByRole('button',{name:'Close vehicle telemetry',exact:true}).click();
+  await page.getByRole('button',{name:'Select medusa01 on map',exact:true}).click();
+  await expect.poll(()=>panels[0].boundingBox()).toEqual(saved);
+  for(const panel of panels.slice(1))await panel.getByRole('button',{name:'Close vehicle telemetry',exact:true}).click();
+  await page.getByRole('button',{name:'Arrange windows',exact:true}).click();
+  const single=(await panels[0].boundingBox())!;
+  expect(single.y).toBe(area.y);expect(single.height).toBe(area.height);
+});
+
+test('opening the sidebar moves covered windows into free space without panning the map', async ({ page }) => {
+  await page.goto('/');await page.getByRole('button',{name:'Select medusa02 on map',exact:true}).click();
+  const panel=page.getByRole('region',{name:'Telemetry for medusa02',exact:true});
+  await panel.getByRole('button',{name:'Pin vehicle telemetry',exact:true}).click();
+  const before=(await panel.boundingBox())!,handle=(await panel.getByRole('button',{name:'Move vehicle telemetry',exact:true}).boundingBox())!;
+  await page.mouse.move(handle.x+7,handle.y+7);await page.mouse.down();await page.mouse.move(handle.x+7+60-before.x,handle.y+7+35,{steps:6});await page.mouse.up();
+  expect((await panel.boundingBox())!.x).toBeCloseTo(60,0);
+  const map=page.getByRole('region',{name:/^Interactive map/}),marker=page.getByRole('button',{name:'Select medusa01 on map',exact:true});
+  const mapBefore=await map.boundingBox(),markerBefore=await marker.boundingBox();
+  await page.getByRole('button',{name:'Open sidebar',exact:true}).click();
+  const free=(await page.locator('.window-workspace').boundingBox())!;
+  await expect.poll(async()=>(await panel.boundingBox())!.x).toBeGreaterThanOrEqual(free.x);
+  const side=(await page.getByRole('complementary',{name:'Workspace sidebar'}).boundingBox())!;
+  expect((await panel.boundingBox())!.x).toBeGreaterThanOrEqual(side.x+side.width);
+  expect(await map.boundingBox()).toEqual(mapBefore);expect(await marker.boundingBox()).toEqual(markerBefore);
+  await page.waitForTimeout(220);
+  await page.screenshot({path:'/tmp/polar-window-sidebar-reserved.png'});
+  const shifted=await panel.boundingBox();await page.getByRole('button',{name:'Close sidebar',exact:true}).click();
+  await expect.poll(()=>panel.boundingBox()).toEqual(shifted);
+});
 
 test('compact telemetry resizes from every side, anchors opposite edges and remembers width and height', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button',{name:'Select medusa02 on map',exact:true}).click();
   const panel=page.getByRole('region',{name:'Telemetry for medusa02',exact:true});
-  for(const [edge,dx,dy] of [['w',-80,0],['n',0,-25],['e',-30,0],['s',0,-40],['nw',20,15]] as const) {
+  for(const [edge,dx,dy] of [['w',-80,0],['n',0,-8],['e',-30,0],['s',0,-40],['nw',20,15]] as const) {
     const before=(await panel.boundingBox())!;
     const handle=(await panel.locator(`[data-resize-edge="${edge}"]`).boundingBox())!;
     await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);await page.mouse.down();
@@ -67,7 +131,7 @@ test('vehicle list supports keyboard selection on small screens', async ({ page 
   const button = panel.getByRole('button', { name: /^medusa01\b/ });
   await button.focus();
   await page.keyboard.press('Enter');
-  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel).not.toBeVisible();
   const telemetry = page.getByRole('region', { name: 'Telemetry for medusa01', exact: true });
   await expect(telemetry.getByRole('heading', { name: 'medusa01' })).toBeVisible();
   const speed = telemetry.getByRole('region', { name: 'Overview', exact: true }).getByText('1.40 m/s', { exact: true });
@@ -138,7 +202,7 @@ test('vehicle list and telemetry open and close independently', async ({ page })
   await page.screenshot({ path: '/tmp/polar-separate-panels.png' });
 });
 
-test('sidebar slides over the map without moving vehicles or telemetry windows', async ({ page }) => {
+test('sidebar reserves window area without moving the map or right-docked windows', async ({ page }) => {
   await page.goto('/');
   const map = page.getByRole('region', { name: /^Interactive map/ });
   const second = page.getByRole('region', { name: 'Telemetry for medusa02', exact: true });
@@ -149,6 +213,8 @@ test('sidebar slides over the map without moving vehicles or telemetry windows',
   await third.getByRole('button', { name: 'Pin vehicle telemetry' }).click();
   const firstMarker = page.getByRole('button', { name: 'Select medusa01 on map' });
   const mapBefore = await map.boundingBox();
+  const toggle=(await page.getByRole('button',{name:'Open sidebar',exact:true}).boundingBox())!;
+  expect(toggle.y).toBeGreaterThan(mapBefore!.y+mapBefore!.height*.8);
   const markerBefore = await firstMarker.boundingBox();
   const secondBefore = await second.boundingBox();
   const thirdBefore = await third.boundingBox();
@@ -156,7 +222,14 @@ test('sidebar slides over the map without moving vehicles or telemetry windows',
   for (let cycle = 0; cycle < 2; cycle++) {
     await page.getByRole('button', { name: 'Open sidebar' }).click();
     await page.waitForTimeout(220);
-    await expect(page.getByRole('complementary', { name: 'Workspace sidebar' })).toBeVisible();
+    const sidebar=page.getByRole('complementary',{name:'Workspace sidebar'});
+    await expect(sidebar).toBeVisible();
+    const close=(await sidebar.getByRole('button',{name:'Close sidebar',exact:true}).boundingBox())!;
+    const settings=(await sidebar.getByRole('button',{name:'Settings',exact:true}).boundingBox())!;
+    const side=(await sidebar.boundingBox())!;
+    expect(close.x).toBeGreaterThanOrEqual(settings.x+settings.width);
+    expect(close.y).toBeCloseTo(settings.y,0);
+    expect(close.x+close.width).toBeLessThan(side.x+side.width);
     expect(await map.boundingBox()).toEqual(mapBefore);
     expect(await firstMarker.boundingBox()).toEqual(markerBefore);
     expect(await second.boundingBox()).toEqual(secondBefore);
@@ -168,6 +241,7 @@ test('sidebar slides over the map without moving vehicles or telemetry windows',
     expect(await second.boundingBox()).toEqual(secondBefore);
     expect(await third.boundingBox()).toEqual(thirdBefore);
     await expect(page.locator('#workspace-sidebar')).toHaveAttribute('inert', '');
+    await expect(page.getByRole('button',{name:'Open sidebar',exact:true})).toBeFocused();
   }
   await page.screenshot({ path: '/tmp/polar-sidebar-hidden.png' });
   await page.getByRole('button', { name: 'Open sidebar' }).click();
@@ -200,6 +274,8 @@ test('telemetry drags over the map and stays reachable after resizing', async ({
   await expect.poll(async () => Math.round((await telemetry.boundingBox())!.x)).toBe(Math.round(before.x - 220));
   await page.getByRole('button', { name: 'Open sidebar' }).click();
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(telemetry).not.toBeVisible();
+  await page.getByRole('button', { name: 'Close sidebar' }).click();
   await expect.poll(async () => {
     const card = (await telemetry.boundingBox())!;
     const bounds = (await map.boundingBox())!;
@@ -255,6 +331,7 @@ test('each vehicle remembers its own telemetry layout across closing and page re
   const first = page.getByRole('region', { name: 'Telemetry for medusa02', exact: true });
   const second = page.getByRole('region', { name: 'Telemetry for medusa03', exact: true });
   await list.getByRole('button', { name: /^medusa02\b/ }).click();
+  const firstHeight = (await first.boundingBox())!.height;
   await first.getByRole('button', { name: 'Move vehicle telemetry' }).focus();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
@@ -262,15 +339,16 @@ test('each vehicle remembers its own telemetry layout across closing and page re
   await first.getByRole('button', { name: 'Resize vehicle telemetry height' }).focus();
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
-  await expect.poll(async () => (await first.boundingBox())!.height).toBe(450);
+  await expect.poll(async () => (await first.boundingBox())!.height).toBe(firstHeight - 40);
   const firstLayout = (await first.boundingBox())!;
-  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('polar.telemetry-window.v2:medusa02')!).height)).toBe(450);
+  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('polar.telemetry-window.v2:medusa02')!).height)).toBe(firstHeight - 40);
   await first.getByRole('button', { name: 'Close vehicle telemetry' }).click();
 
   await list.getByRole('button', { name: /^medusa03\b/ }).click();
+  const secondHeight = (await second.boundingBox())!.height;
   await second.getByRole('button', { name: 'Resize vehicle telemetry height' }).focus();
   await page.keyboard.press('ArrowUp');
-  await expect.poll(async () => (await second.boundingBox())!.height).toBe(470);
+  await expect.poll(async () => (await second.boundingBox())!.height).toBe(secondHeight - 20);
   const secondLayout = (await second.boundingBox())!;
   await second.getByRole('button', { name: 'Close vehicle telemetry' }).click();
   await list.getByRole('button', { name: /^medusa02\b/ }).click();

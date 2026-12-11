@@ -1,3 +1,4 @@
+import { WindowWorkspace } from '../windows/WindowWorkspace';
 import { CpfTool } from '../cpf/CpfTool';
 import type { Mission } from '../missions/missions';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -43,7 +44,7 @@ const INITIAL_CENTER = [-9.14, 38.70];
 const INITIAL_ZOOM = 12;
 type GridTick = { pixel: number; label: string };
 type Grid = { width: number; height: number; longitude: GridTick[]; latitude: GridTick[] };
-type TelemetryWindow = { vehicleId: string; pinned: boolean; initialOffset: number; zIndex: number };
+type TelemetryWindow = { vehicleId: string; pinned: boolean; zIndex: number };
 
 function getGrid(map: Map): Grid {
   const [width, height] = map.getSize() ?? [0, 0];
@@ -122,6 +123,13 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
   drawingToolActiveRef.current = measureEnabled || missionEnabled;
   const disableMeasure = useCallback(() => setMeasureEnabled(false), []);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const sidebarHandleRef = useRef<HTMLButtonElement>(null);
+  const sidebarWasOpen = useRef(false);
+  useEffect(() => {
+    if (sidebarWasOpen.current && !isSidebarOpen) sidebarHandleRef.current?.focus();
+    sidebarWasOpen.current = isSidebarOpen;
+  }, [isSidebarOpen]);
+  const [arrangeVersion, setArrangeVersion] = useState(0);
   const revealNauticalPopup = useCallback(() => setIsSidebarOpen(false), []);
   const [commandMenu, setCommandMenu] = useState<{ vehicleId: string; longitude: number; latitude: number; x: number; y: number } | null>(null);
   const closeCommandMenu = useCallback(() => setCommandMenu(null), []);
@@ -211,13 +219,14 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
   }, []);
 
   const selectVehicle = (id: string) => {
+    if (matchMedia('(max-width: 700px)').matches) setIsSidebarOpen(false);
     setCommandMenu(null);
     setSelectedVehicleId(id);
     setTelemetryWindows((current) => {
       const existing = current.find((window) => window.vehicleId === id);
       const top = Math.max(1, ...current.map((window) => window.zIndex));
       if (existing) return existing.zIndex === top ? current : current.map((window) => window.vehicleId === id ? { ...window, zIndex: top + 1 } : window);
-      return [...current, { vehicleId: id, pinned: false, initialOffset: (current.length % 6) * 24, zIndex: top + 1 }];
+      return [...current, { vehicleId: id, pinned: false, zIndex: top + 1 }];
     });
   };
 
@@ -256,6 +265,10 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 16L16 3L21 8L8 21ZM7 12L10 15M11 8L14 11M15 4L18 7" /></svg>
             Measure
           </button>
+          <button type="button" className="panel-toggle" aria-label="Arrange windows" title="Tile open windows in the available workspace" disabled={!telemetryWindows.length && !missionEnabled && !cpfEnabled && !logbookOpen} onClick={() => setArrangeVersion(version => version + 1)}>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="3" y="3" width="10" height="18" rx="1"/><rect x="16" y="3" width="5" height="8" rx="1"/><rect x="16" y="14" width="5" height="7" rx="1"/></svg>
+            Arrange
+          </button>
           <button type="button" className="panel-toggle" title="Clear all vehicle trails and waypoint markers, and remove stale or unavailable vehicles" onClick={() => {
             const removed = ros.clearAll();
             closeCommandMenu();
@@ -274,7 +287,7 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
       </header>
 
       <div className="workspace-main">
-      <WorkspaceSidebar open={isSidebarOpen} onOpenSettings={() => setSettingsOpen(true)}>
+      <WorkspaceSidebar open={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} onOpenSettings={() => setSettingsOpen(true)}>
         <VehicleListPanel vehicles={vehicles} selectedId={selectedVehicleId} onSelect={selectVehicleFromList} connected={ros.status === 'connected'} now={ros.now} onToggleTrail={ros.toggleTrail} onClearTrail={ros.clearTrail} onOpenVehicleSettings={setVehicleSettingsId} />
         <MapLayersPanel settings={mapLayers} status={bathymetryStatus} onChange={(next) => {
           setMapLayers(next);
@@ -284,7 +297,7 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
           openSeaMapStatus={openSeaMapStatus} onRetryOpenSeaMap={() => setOpenSeaMapRetry((count) => count + 1)}
           overpassStatus={overpassStatus} onRetryOverpass={() => setOverpassRetry((count) => count + 1)} onInspectMarkers={() => setInspectMarkers((count) => count + 1)} />
       </WorkspaceSidebar>
-      <button type="button" className={`sidebar-handle${isSidebarOpen ? ' is-open' : ''}`} aria-label={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'} title={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'} aria-expanded={isSidebarOpen} aria-controls="workspace-sidebar" onClick={() => setIsSidebarOpen(!isSidebarOpen)}><span aria-hidden="true">{isSidebarOpen ? '«' : '»'}</span></button>
+      {!isSidebarOpen && <button ref={sidebarHandleRef} type="button" className="sidebar-handle" aria-label="Open sidebar" title="Open sidebar" aria-expanded={false} aria-controls="workspace-sidebar" onClick={() => setIsSidebarOpen(true)}><span aria-hidden="true">»</span></button>}
       <section className={`map-workspace${measureEnabled ? ' is-measuring' : ''}`} data-base-map={mapLayers.baseMap} aria-label="Map workspace">
         <div ref={targetRef} className="map" tabIndex={0} role="region" onContextMenu={(event) => {
           event.preventDefault();
@@ -299,8 +312,28 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
         {map && <ExpoBathymetryLayer map={map} enabled={mapLayers.expoBathymetry} retryKey={expoRetry} onStatus={setExpoStatus} />}
         {map && <OpenSeaMapLayer map={map} enabled={mapLayers.openSeaMap} retryKey={openSeaMapRetry} onStatus={setOpenSeaMapStatus} />}
         {map && <OverpassLayer map={map} enabled={mapLayers.overpass} interactive={!measureEnabled && !missionEnabled && !cpfEnabled} retryKey={overpassRetry} inspectKey={inspectMarkers} onOpen={revealNauticalPopup} onStatus={setOverpassStatus} />}
+        <WindowWorkspace sidebarOpen={isSidebarOpen} arrangeVersion={arrangeVersion}>
         {map && <MissionDesigner map={map} active={missionEnabled} hidePaths={cpfEnabled} onClose={closeMissionDesigner} vehicles={vehicles} selectedVehicleId={selectedVehicleId} onUpload={ros.uploadMission} onMissionsChange={setCpfMissions} />}
         {map && <CpfTool map={map} active={cpfEnabled} vehicles={vehicles} missions={cpfMissions} onClose={() => setCpfEnabled(false)} />}
+        {telemetryWindows.map((window) => {
+          const vehicle = vehicles.find((entry) => entry.id === window.vehicleId);
+          const surfaceAction = showSurfaceAction(vehicle?.verticalStatus ?? null);
+          const diveDisabledReason = ros.verticalPending.has(window.vehicleId) ? 'Waiting for vertical command acknowledgement.'
+            : surfaceAction ? (ros.status === 'connected' ? null : 'Connect to ROS before surfacing.')
+              : vehicle ? diveUnavailableReason(vehicle, ros.status === 'connected', ros.now) : 'Vehicle unavailable.';
+          return vehicle && <VehicleTelemetry key={vehicle.id} vehicle={vehicle} status={vehicleStatus(vehicle, ros.status === 'connected', ros.now)} now={ros.now}
+            pinned={window.pinned} zIndex={window.zIndex}
+            escapeEnabled={window.zIndex === topTelemetryZIndex && !missionEnabled && !measureEnabled && !commandMenu && !logbookOpen}
+            onFocus={() => focusTelemetry(vehicle.id)}
+            onOpenSettings={() => setVehicleSettingsId(vehicle.id)}
+            onStop={() => ros.stopVehicle(vehicle.id)} canStop={ros.status === 'connected'}
+            surfaceAction={surfaceAction} diveDisabledReason={diveDisabledReason}
+            onDive={() => { if (surfaceAction) void ros.requestVertical(vehicle.id, { kind: 'surface' }); else setDiveVehicleId(vehicle.id); }}
+            onTogglePin={() => setTelemetryWindows((current) => current.map((entry) => entry.vehicleId === vehicle.id ? { ...entry, pinned: !entry.pinned } : entry))}
+            onClose={() => { setTelemetryWindows((current) => current.filter((entry) => entry.vehicleId !== vehicle.id)); targetRef.current?.focus(); }} />;
+        })}
+        <LogbookWindow open={logbookOpen} onClose={closeLogbook} />
+        </WindowWorkspace>
         {map && measureEnabled && <MeasureTool map={map} onDisable={disableMeasure} />}
         {map && vehicles.map((vehicle) => <VehicleTrail key={vehicle.id} map={map} color={vehicle.color} vehicleId={vehicle.id} trail={vehicle.trail} />)}
         {map && vehicles.map((vehicle) => {
@@ -319,25 +352,8 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
         {ros.commandNotice && <div className={`command-notice${ros.commandNotice.error ? ' is-error' : ''}`} role={ros.commandNotice.error ? 'alert' : 'status'}>
           <span>{ros.commandNotice.text}</span><button type="button" aria-label="Dismiss command message" onClick={ros.dismissCommandNotice}>×</button>
         </div>}
-        {telemetryWindows.map((window) => {
-          const vehicle = vehicles.find((entry) => entry.id === window.vehicleId);
-          const surfaceAction = showSurfaceAction(vehicle?.verticalStatus ?? null);
-          const diveDisabledReason = ros.verticalPending.has(window.vehicleId) ? 'Waiting for vertical command acknowledgement.'
-            : surfaceAction ? (ros.status === 'connected' ? null : 'Connect to ROS before surfacing.')
-              : vehicle ? diveUnavailableReason(vehicle, ros.status === 'connected', ros.now) : 'Vehicle unavailable.';
-          return vehicle && <VehicleTelemetry key={vehicle.id} vehicle={vehicle} status={vehicleStatus(vehicle, ros.status === 'connected', ros.now)} now={ros.now}
-            pinned={window.pinned} initialOffset={window.initialOffset} zIndex={window.zIndex}
-            escapeEnabled={window.zIndex === topTelemetryZIndex && !missionEnabled && !measureEnabled && !commandMenu && !logbookOpen}
-            onFocus={() => focusTelemetry(vehicle.id)}
-            onOpenSettings={() => setVehicleSettingsId(vehicle.id)}
-            onStop={() => ros.stopVehicle(vehicle.id)} canStop={ros.status === 'connected'}
-            surfaceAction={surfaceAction} diveDisabledReason={diveDisabledReason}
-            onDive={() => { if (surfaceAction) void ros.requestVertical(vehicle.id, { kind: 'surface' }); else setDiveVehicleId(vehicle.id); }}
-            onTogglePin={() => setTelemetryWindows((current) => current.map((entry) => entry.vehicleId === vehicle.id ? { ...entry, pinned: !entry.pinned } : entry))}
-            onClose={() => { setTelemetryWindows((current) => current.filter((entry) => entry.vehicleId !== vehicle.id)); targetRef.current?.focus(); }} />;
-        })}
+
       </section>
-      <LogbookWindow open={logbookOpen} onClose={closeLogbook} />
       </div>
 
       {diveVehicle && <DiveDialog key={diveVehicle.id} vehicleName={diveVehicle.name}
