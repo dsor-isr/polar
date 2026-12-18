@@ -13,7 +13,7 @@ npm run dev         # UI and APIs on http://127.0.0.1:5173
 npm run dev:ros     # rosbridge + rosapi + Vite; Ctrl+C stops both
 ```
 
-Extra arguments are passed through to Vite, for example `npm run dev:ros -- --open`. Copy `.env.example` to `.env.local` to change browser defaults (see [Configuration](configuration.md#build-time-browser-defaults)).
+Extra arguments are passed through to Vite, for example `npm run dev:ros -- --open`. To change browser defaults, create a `.env.local` file (see [Configuration](configuration.md#build-time-browser-defaults)).
 
 ## Scripts
 
@@ -56,6 +56,7 @@ LIVE_NAUTICAL=1 npm run test:e2e -- tests/browser/nauticalLayers.spec.ts --grep 
 | `server/` | Node HTTP server: logbook storage, telemetry collector, PID/PF/CPF endpoints |
 | `shared/` | Types and validation shared by browser and server |
 | `scripts/` | `runGcs.py` (GCS launcher), `devWithRos.ts` |
+| `docker/` | Image build (`Dockerfile`, `Dockerfile.dockerignore`) and the GCS Compose service |
 | `tests/` | Unit tests; `tests/browser/` Playwright; `tests/fixtures/` simulated data |
 
 ROS handling stays out of UI components: `rosbridge.ts` owns the protocol, and components read validated messages. Every external input is validated at runtime. The application has no mock or demo mode; simulated data exists only under `tests/`.

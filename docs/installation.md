@@ -1,6 +1,6 @@
 # Installation
 
-Polar is installed on the Linux ground control station (GCS) computer. The web server runs in Docker. rosbridge runs natively, alongside ROS. Operators only need a web browser.
+Polar is a web app that runs in Docker on the ground control station (GCS) computer. Operators only need a web browser.
 
 ## Requirements
 
@@ -8,13 +8,21 @@ Polar is installed on the Linux ground control station (GCS) computer. The web s
 | --- | --- |
 | Linux | Docker host networking is required. |
 | Docker Engine with the Compose plugin | `docker compose version` must work for your user without `sudo`. |
-| Python 3 | Runs the launcher. |
-| ROS 2 | Tested with Jazzy. |
-| rosbridge suite | `sudo apt install ros-jazzy-rosbridge-suite` installs `rosbridge_server` and `rosapi`. |
-| Farol2 workspace, built | It provides `farol2_interfaces` and the other Farol2 message and service types that rosbridge needs to translate. |
+| Python 3 | Runs the launcher. Ubuntu includes it. |
+| A rosbridge on port 9090 | Polar talks to ROS through it. Use one that is already running, for example one your simulation started, or let Polar start it (see below). |
 | Internet access (optional) | Used for satellite imagery and the online map layers. Vehicles and commands work offline, but the map background stays blank. |
 
-Node.js is not needed on the GCS. You only need it for [development](development.md).
+Polar itself needs neither Node.js, nor ROS, nor Farol2.
+
+### Optional: let Polar start rosbridge
+
+`./start_gcs.sh --rosbridge` runs rosbridge natively, so the machine also needs:
+
+| Requirement | Notes |
+| --- | --- |
+| ROS 2 | Tested with Jazzy. |
+| rosbridge suite | `sudo apt install ros-jazzy-rosbridge-suite` installs `rosbridge_server` and `rosapi`. |
+| Farol2 workspace, built | It provides the Farol2 message and service types that rosbridge needs to translate. |
 
 ## Install
 
@@ -25,7 +33,7 @@ Node.js is not needed on the GCS. You only need it for [development](development
    cd polar
    ```
 
-2. **Point the launcher at ROS and Farol2.** Skip this if you always start Polar from a shell that already has both sourced.
+2. **Only for `--rosbridge`: point the launcher at ROS and Farol2.** Skip this step if you always start from a shell that already has both sourced.
 
    ```sh
    cp gcs.local.example gcs.local

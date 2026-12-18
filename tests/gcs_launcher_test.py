@@ -20,7 +20,7 @@ BOOTSTRAP = (
     "import importlib.util,sys; "
     "spec=importlib.util.spec_from_file_location('gcs',sys.argv[1]); "
     "gcs=importlib.util.module_from_spec(spec); spec.loader.exec_module(gcs); "
-    "gcs.require_free_port=lambda port: None; sys.argv=[sys.argv[1]]; "
+    "gcs.require_free_port=lambda port: None; sys.argv=sys.argv[1:]; "
     "sys.exit(gcs.main())"
 )
 FAKE_COMMAND = r'''
@@ -73,21 +73,21 @@ class GcsLifecycleTest(unittest.TestCase):
     def events(self):
         return [json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
 
-    def launch(self, **environment):
+    def launch(self, *arguments, **environment):
         env = dict(os.environ, PATH=f"{self.directory}:{os.environ['PATH']}",
                    GCS_TEST_LOG=str(self.log), POLAR_PORT="5180", **environment)
-        self.process = subprocess.Popen([sys.executable, "-B", "-c", BOOTSTRAP, str(LAUNCHER)],
+        self.process = subprocess.Popen([sys.executable, "-B", "-c", BOOTSTRAP, str(LAUNCHER), *arguments],
                                         env=env, stdout=self.output, stderr=self.output)
 
-    def wait_started(self):
+    def wait_started(self, services=2):
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
-            if len([event for event in self.events() if event['event'] == 'started']) == 2:
+            if len([event for event in self.events() if event['event'] == 'started']) == services:
                 return
             if self.process.poll() is not None:
                 break
             time.sleep(0.02)
-        self.fail("GCS did not start both services")
+        self.fail(f"GCS did not start {services} service(s)")
 
     def assert_clean(self):
         events = self.events()
@@ -101,15 +101,23 @@ class GcsLifecycleTest(unittest.TestCase):
         self.assertTrue(any('stop' in event['args'] for event in events))
         self.assertFalse(any('down' in event['args'] or '-v' in event['args'] for event in events))
 
-    def test_ctrl_c_stops_both_and_their_descendants(self):
+    def test_default_starts_only_polar_and_never_uses_ros(self):
         self.launch()
+        self.wait_started(services=1)
+        self.process.send_signal(signal.SIGINT)
+        self.assertEqual(self.process.wait(timeout=15), 130)
+        self.assert_clean()
+        self.assertFalse(any(event['name'] == 'ros2' for event in self.events()))
+
+    def test_ctrl_c_stops_both_and_their_descendants(self):
+        self.launch("--rosbridge")
         self.wait_started()
         self.process.send_signal(signal.SIGINT)
         self.assertEqual(self.process.wait(timeout=15), 130)
         self.assert_clean()
 
     def test_sigterm_stops_both(self):
-        self.launch()
+        self.launch("--rosbridge")
         self.wait_started()
         self.process.terminate()
         self.assertEqual(self.process.wait(timeout=15), 143)
@@ -119,17 +127,17 @@ class GcsLifecycleTest(unittest.TestCase):
         for name in ['ros2', 'docker']:
             with self.subTest(service=name):
                 self.log.unlink(missing_ok=True)
-                self.launch(GCS_TEST_CRASH=name)
+                self.launch("--rosbridge", GCS_TEST_CRASH=name)
                 self.assertEqual(self.process.wait(timeout=15), 7)
                 self.assert_clean()
 
     def test_failed_build_never_starts_ros_or_container(self):
-        self.launch(GCS_TEST_BUILD_EXIT="9")
+        self.launch("--rosbridge", GCS_TEST_BUILD_EXIT="9")
         self.assertEqual(self.process.wait(timeout=5), 1)
         self.assertFalse(any(event['event'] == 'started' for event in self.events()))
 
     def test_missing_package_never_builds_or_starts(self):
-        self.launch(GCS_TEST_MISSING_PACKAGE="farol2_interfaces")
+        self.launch("--rosbridge", GCS_TEST_MISSING_PACKAGE="farol2_interfaces")
         self.assertEqual(self.process.wait(timeout=5), 1)
         self.assertFalse(any('build' in event['args'] or event['event'] == 'started' for event in self.events()))
 

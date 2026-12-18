@@ -3,15 +3,16 @@
 ## Start
 
 ```sh
-./start_gcs.sh
+./start_gcs.sh               # Polar only
+./start_gcs.sh --rosbridge   # Polar and rosbridge
 ```
 
-The launcher:
+Polar needs a rosbridge on port 9090 of the same machine:
 
-1. checks Docker, the required ROS packages (`rosbridge_server`, `rosapi`, `farol2_interfaces`) and that ports 9090 and 5180 are free;
-2. builds the Polar image (cached after the first run);
-3. starts **rosbridge + rosapi** natively, using your ROS environment and `ROS_DOMAIN_ID`;
-4. starts the Polar server container.
+- Use plain `./start_gcs.sh` when one is already running, for example one your simulation started.
+- Add `--rosbridge` to have Polar start **rosbridge + rosapi** natively, using your ROS environment and `ROS_DOMAIN_ID`. This needs ROS 2 and Farol2 (see [Installation](installation.md#optional-let-polar-start-rosbridge)).
+
+The launcher checks Docker and that the web port is free, builds the Polar image (cached after the first run), then starts the container. With `--rosbridge`, it also checks the ROS packages and port 9090 before building, and starts rosbridge.
 
 Open **http://localhost:5180**, or **http://\<gcs-ip\>:5180** from another machine.
 
@@ -19,12 +20,12 @@ The launcher does not start a simulator or any vehicle software, and it never se
 
 ## Stop
 
-Press **Ctrl+C** to stop both rosbridge and the container. If either one exits on its own, the launcher stops the other.
+Press **Ctrl+C**. With `--rosbridge`, this stops both rosbridge and the container, and if either one exits on its own, the launcher stops the other. A rosbridge started elsewhere is never touched.
 
 If the launcher was killed and the container is still running:
 
 ```sh
-docker compose -p polar-gcs -f compose.gcs.yaml stop
+docker compose -p polar-gcs -f docker/compose.yaml stop
 ```
 
 ## Remote operators
@@ -47,7 +48,7 @@ Browser storage belongs to the exact address you open, host **and** port. `local
 To back up the logbooks (plain JSON files) while Polar is running:
 
 ```sh
-docker compose -p polar-gcs -f compose.gcs.yaml cp polar:/app/data ./polar-backup
+docker compose -p polar-gcs -f docker/compose.yaml cp polar:/app/data ./polar-backup
 ```
 
 ## Running without Docker

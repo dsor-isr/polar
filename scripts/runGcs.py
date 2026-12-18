@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Own the local rosbridge process group and the Polar Compose service."""
+"""Run the Polar Compose service and, with --rosbridge, a native rosbridge process group."""
 
 import argparse
 import os
@@ -13,8 +13,10 @@ import time
 
 
 ROOT = Path(__file__).resolve().parent.parent
+# Relative paths in the Compose file resolve from docker/. The fixed project name
+# keeps the existing polar-gcs_gcs_data volume.
 COMPOSE = ["docker", "compose", "--project-name", "polar-gcs",
-           "--project-directory", str(ROOT), "-f", str(ROOT / "compose.gcs.yaml")]
+           "-f", str(ROOT / "docker" / "compose.yaml")]
 
 
 class Shutdown(Exception):
@@ -46,8 +48,10 @@ def require_free_port(port):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Start Polar in Docker and native rosbridge; Ctrl+C stops both.")
-    parser.parse_args()
+    parser = argparse.ArgumentParser(description="Start Polar in Docker; Ctrl+C stops it.")
+    parser.add_argument("--rosbridge", action="store_true",
+                        help="also start rosbridge + rosapi natively (needs ROS 2 and Farol2 sourced)")
+    with_bridge = parser.parse_args().rosbridge
     children = []
     compose_started = False
     exit_code = 0
@@ -72,10 +76,11 @@ def main():
     signal.signal(signal.SIGTERM, interrupt)
     try:
         if sys.platform != "linux":
-            raise RuntimeError("The GCS launcher requires Linux (Docker host networking and native ROS 2).")
-        for command in ["docker", "ros2"]:
-            if not shutil.which(command):
-                raise RuntimeError(f"Cannot find {command}. Install Docker Compose and source ROS/Farol2 (or configure gcs.local).")
+            raise RuntimeError("The GCS launcher requires Linux (Docker host networking).")
+        if not shutil.which("docker"):
+            raise RuntimeError("Cannot find docker. Install Docker Engine with the Compose plugin.")
+        if with_bridge and not shutil.which("ros2"):
+            raise RuntimeError("Cannot find ros2. Source ROS and Farol2 (or configure gcs.local) to use --rosbridge.")
         try:
             port = int(os.environ.get("POLAR_PORT", "5180"))
         except ValueError as error:
@@ -86,24 +91,31 @@ def main():
         run(["docker", "info"], capture=True)
         if run(COMPOSE + ["ps", "--status", "running", "-q"], capture=True):
             raise RuntimeError("Polar's GCS container is already running. Stop its launcher before starting another.")
-        for package in ["rosbridge_server", "rosapi", "farol2_interfaces"]:
-            try:
-                run(["ros2", "pkg", "prefix", package], capture=True)
-            except RuntimeError as error:
-                raise RuntimeError(f"Cannot find ROS package {package}. Source ROS and Farol2, or set their setup paths in gcs.local.") from error
-        require_free_port(9090)
-        require_free_port(port)
+        if with_bridge:
+            for package in ["rosbridge_server", "rosapi", "farol2_interfaces"]:
+                try:
+                    run(["ros2", "pkg", "prefix", package], capture=True)
+                except RuntimeError as error:
+                    raise RuntimeError(f"Cannot find ROS package {package}. Source ROS and Farol2, or set their setup paths in gcs.local.") from error
+        # Without --rosbridge, port 9090 belongs to a bridge started elsewhere.
+        ports = [9090, port] if with_bridge else [port]
+        for required in ports:
+            require_free_port(required)
         print("Building Polar (unchanged layers are cached)…", flush=True)
         run(COMPOSE + ["build", "polar"])
         # A build can take several minutes; check again before taking ownership.
-        require_free_port(9090)
-        require_free_port(port)
-        bridge = start(["ros2", "launch", "rosbridge_server", "rosbridge_websocket_launch.xml"])
+        for required in ports:
+            require_free_port(required)
+        services = []
+        if with_bridge:
+            services.append(("rosbridge", start(["ros2", "launch", "rosbridge_server", "rosbridge_websocket_launch.xml"])))
         compose_started = True
-        polar = start(COMPOSE + ["up", "--no-build", "--abort-on-container-exit", "--exit-code-from", "polar", "polar"])
-        print(f"Starting GCS: http://localhost:{port} (other machines: http://<gcs-ip>:{port}). Ctrl+C stops both services.", flush=True)
+        services.append(("Polar", start(COMPOSE + ["up", "--no-build", "--abort-on-container-exit", "--exit-code-from", "polar", "polar"])))
+        print(f"Starting GCS: http://localhost:{port} (other machines: http://<gcs-ip>:{port}). Ctrl+C stops it.", flush=True)
+        if not with_bridge:
+            print("Polar expects rosbridge at ws://<this machine>:9090. Start one yourself, or rerun with --rosbridge.", flush=True)
         while True:
-            for name, process in [("rosbridge", bridge), ("Polar", polar)]:
+            for name, process in services:
                 code = process.poll()
                 if code is not None:
                     print(f"{name} exited ({code}); stopping GCS.", file=sys.stderr)
@@ -125,7 +137,7 @@ def main():
                 # Containers belong to the Docker daemon, not the CLI process group.
                 subprocess.run(COMPOSE + ["stop", "--timeout", "10", "polar"], cwd=ROOT, check=True, timeout=20)
             except (OSError, subprocess.SubprocessError) as error:
-                print(f"Could not stop Polar container: {error}. Run docker compose -p polar-gcs -f compose.gcs.yaml stop.", file=sys.stderr)
+                print(f"Could not stop Polar container: {error}. Run docker compose -p polar-gcs -f docker/compose.yaml stop.", file=sys.stderr)
                 exit_code = 1
         deadline = time.monotonic() + 10
         for process in children:

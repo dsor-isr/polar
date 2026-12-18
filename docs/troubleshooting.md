@@ -2,20 +2,20 @@
 
 ## Starting the GCS
 
-### `Cannot find ROS package …`
+### `Cannot find ros2` or `Cannot find ROS package …`
 
-Source ROS and your Farol2 workspace, or set `POLAR_ROS_SETUP` and `POLAR_FAROL_SETUP` in `gcs.local`. Run `ros2 pkg prefix rosbridge_server` to check.
+These only happen with `--rosbridge`. Source ROS and your Farol2 workspace, or set `POLAR_ROS_SETUP` and `POLAR_FAROL_SETUP` in `gcs.local`. Run `ros2 pkg prefix rosbridge_server` to check.
 
 ### `Port 9090 is unavailable`
 
-Another rosbridge is already running. Stop it first, because Polar never takes over an existing bridge. Run `ss -ltnp | grep 9090` to find it.
+You used `--rosbridge`, but a rosbridge is already running, for example one your simulation started. Run plain `./start_gcs.sh` to use it instead. Run `ss -ltnp | grep 9090` to see what holds the port.
 
 ### `Polar's GCS container is already running`
 
 Another launcher is active. Stop it, or if it was killed, run:
 
 ```sh
-docker compose -p polar-gcs -f compose.gcs.yaml stop
+docker compose -p polar-gcs -f docker/compose.yaml stop
 ```
 
 ### Docker permission errors
@@ -23,6 +23,10 @@ docker compose -p polar-gcs -f compose.gcs.yaml stop
 Add your user to the `docker` group, then log out and back in.
 
 ## Connection
+
+### ROS badge stays amber on the GCS itself
+
+No rosbridge is running on port 9090. Start your simulation (or whatever provides the bridge), or restart with `./start_gcs.sh --rosbridge`.
 
 ### ROS badge stays amber on another machine
 

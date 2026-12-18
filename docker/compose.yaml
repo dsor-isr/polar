@@ -1,7 +1,10 @@
 services:
   polar:
-    build: .
-    # ROS stays native on the Linux GCS; the collector reaches its local bridge.
+    # Build from the repository root; Dockerfile.dockerignore beside the Dockerfile filters the context.
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    # Host networking lets the server reach rosbridge on this machine, however it was started.
     network_mode: host
     init: true
     environment:

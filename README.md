@@ -31,15 +31,16 @@ A browser-based ground control station for marine robots running Farol2 on ROS 2
 
 ## Quick start
 
-On a Linux machine with Docker, ROS 2 and a built Farol2 workspace:
+On a Linux machine with Docker:
 
 ```sh
 git clone https://github.com/dsor-isr/polar.git && cd polar
-cp gcs.local.example gcs.local   # once: set your ROS / Farol2 setup paths
 ./start_gcs.sh
 ```
 
-Open **http://localhost:5180**, or `http://<gcs-ip>:5180` from another machine. **Ctrl+C** stops everything.
+Open **http://localhost:5180**, or `http://<gcs-ip>:5180` from another machine. **Ctrl+C** stops it.
+
+Polar connects to a rosbridge on port 9090. If nothing runs one yet (your simulation may already start it), use `./start_gcs.sh --rosbridge` to let Polar start it. That needs ROS 2 and Farol2 installed natively.
 
 See [Installation](docs/installation.md) for the full requirements, or [Development](docs/development.md) to run from source without Docker.
 
@@ -59,7 +60,7 @@ flowchart LR
   R <-->|DDS| V
 ```
 
-rosbridge runs natively on the GCS, so it uses your ROS environment. The Polar server runs in a container and keeps one shared ROS connection for plot history, tuning and fleet operations. Browsers connect to rosbridge directly for live navigation and simple commands.
+Polar is just the web app. It runs in a container and only needs Docker. It reaches ROS through rosbridge, which needs ROS 2 and Farol2's message types, so rosbridge runs wherever those are installed: started by your simulation, or natively with `./start_gcs.sh --rosbridge`. The Polar server keeps one shared connection to rosbridge for plot history, tuning and fleet operations. Browsers connect to rosbridge directly for live navigation and simple commands.
 
 ## Documentation
 

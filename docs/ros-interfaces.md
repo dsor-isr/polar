@@ -1,6 +1,6 @@
 # ROS interfaces
 
-Polar talks to ROS 2 only through one rosbridge + rosapi instance on the GCS. That instance must share a ROS domain with the vehicles and have the Farol2 workspace sourced so it can translate Farol2 message types. Polar never publishes or calls anything unless an operator explicitly asks it to.
+Polar talks to ROS 2 only through one rosbridge + rosapi instance on the GCS, either started with `./start_gcs.sh --rosbridge` or by something else such as your simulation. That instance must share a ROS domain with the vehicles and have the Farol2 workspace sourced so it can translate Farol2 message types. Polar never publishes or calls anything unless an operator explicitly asks it to.
 
 Every vehicle-specific name below lives under the vehicle's namespace, shown as `/<vehicle>`. Polar discovers vehicles by looking for `/<vehicle>/nav/filter/state`, for example `/myellow0/nav/filter/state`, and uses the namespace as the vehicle ID.
 

@@ -4,14 +4,14 @@ Most installations only need `gcs.local`. Everything else has working defaults.
 
 ## gcs.local
 
-`./start_gcs.sh` reads this file. Copy it from `gcs.local.example`. Every variable in it is exported to the launcher, so ROS middleware settings such as `RMW_IMPLEMENTATION` can go here too.
+`./start_gcs.sh` reads this optional file. Copy it from `gcs.local.example`. Every variable in it is exported to the launcher, so ROS middleware settings such as `RMW_IMPLEMENTATION` can go here too.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `POLAR_ROS_SETUP` | current shell | ROS setup script, e.g. `/opt/ros/jazzy/setup.bash` |
-| `POLAR_FAROL_SETUP` | current shell | Farol2 workspace `install/setup.bash` |
-| `ROS_DOMAIN_ID` | current shell | Must match the vehicles |
 | `POLAR_PORT` | `5180` | Web port. Cannot be 9090, which rosbridge uses. |
+| `POLAR_ROS_SETUP` | current shell | With `--rosbridge`: ROS setup script, e.g. `/opt/ros/jazzy/setup.bash` |
+| `POLAR_FAROL_SETUP` | current shell | With `--rosbridge`: Farol2 workspace `install/setup.bash` |
+| `ROS_DOMAIN_ID` | current shell | With `--rosbridge`: must match the vehicles |
 
 ## In-app settings
 
@@ -38,7 +38,7 @@ These apply to `npm start` and the container. `./start_gcs.sh` sets them for you
 
 ## Build-time browser defaults
 
-To set these, copy `.env.example` to `.env.local`. They only apply to `npm run dev` and `npm run build`; `./start_gcs.sh` excludes `.env*` files from the image. The values are baked into the browser bundle where anyone can read them, so never put secrets here.
+To set these, create a `.env.local` file in the repository root (ignored by Git) with lines such as `VITE_OVERPASS_URL=https://…`. They only apply to `npm run dev` and `npm run build`; `./start_gcs.sh` excludes `.env*` files from the image. The values are baked into the browser bundle where anyone can read them, so never put secrets here.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
