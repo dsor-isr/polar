@@ -24,7 +24,7 @@ test('new telemetry uses free right-hand corners and Arrange restores a non-over
   const handle=(await panels[2].getByRole('button',{name:'Move vehicle telemetry',exact:true}).boundingBox())!;
   await page.mouse.move(handle.x+7,handle.y+7);await page.mouse.down();
   await page.mouse.move(handle.x+7+bounds[0].x-bounds[2].x,handle.y+7+bounds[0].y-bounds[2].y,{steps:6});await page.mouse.up();
-  await page.getByRole('button',{name:'Arrange windows',exact:true}).click();
+  await page.getByRole('button',{name:'Tile windows',exact:true}).click();
   const arranged=await Promise.all(panels.map(async panel=>(await panel.boundingBox())!));
   for(let i=0;i<arranged.length;i++)for(let j=i+1;j<arranged.length;j++)expect(overlap(arranged[i],arranged[j])).toBe(false);
   const docked=[...arranged].sort((a,b)=>b.x-a.x||a.y-b.y);
@@ -41,7 +41,7 @@ test('new telemetry uses free right-hand corners and Arrange restores a non-over
   await page.getByRole('button',{name:'Select medusa01 on map',exact:true}).click();
   await expect.poll(()=>panels[0].boundingBox()).toEqual(saved);
   for(const panel of panels.slice(1))await panel.getByRole('button',{name:'Close vehicle telemetry',exact:true}).click();
-  await page.getByRole('button',{name:'Arrange windows',exact:true}).click();
+  await page.getByRole('button',{name:'Tile windows',exact:true}).click();
   const single=(await panels[0].boundingBox())!;
   expect(single.y).toBe(area.y);expect(single.height).toBe(area.height);
 });

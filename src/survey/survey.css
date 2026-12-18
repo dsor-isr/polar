@@ -1,0 +1,66 @@
+.map-tools > .survey-toggle { color: #b7e5d1; border-color: #53766a; }
+.survey-tool { width: 414px; max-width: calc(100% - 24px); height: 760px; max-height: calc(100% - 24px); top: 12px; left: 12px; }
+.survey-heading { padding: 14px 18px; }
+.survey-heading > div { min-width: 0; }
+.survey-heading h2 { font-size: 19px; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.survey-library { flex-shrink: 0; padding: 11px 18px 12px; border-bottom: 1px solid #34464f; background: #19292f; }
+.survey-library-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+.survey-library-heading > span { color: #8ca69b; font: 8px 'IBM Plex Mono', monospace; letter-spacing: 1px; }.survey-library-heading small { margin-left: 6px; color: #8da3ad; font-size: 9px; letter-spacing: 0; }
+.survey-library-heading > button { border: 0; background: transparent; padding: 2px 0; font-size: 10px; color: #afd6c3; }
+.survey-library-controls { display: flex; gap: 7px; align-items: center; }.survey-library-controls > select { min-width: 0; flex: 1; font-size: 12px; }.survey-library-controls > button { white-space: nowrap; font-size: 11px; }
+.survey-action-toolbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; flex-shrink: 0; padding: 12px 18px; border-bottom: 1px solid #34464f; }
+.survey-action-toolbar > button { display: flex; align-items: center; justify-content: flex-start; gap: 6px; min-height: 34px; padding: 6px; font-size: 10px; text-align: left; }
+.survey-action-toolbar svg { flex-shrink: 0; }.survey-action-toolbar span { min-width: 0; }.survey-action-toolbar .survey-delete { color: #f0aca5; }
+.survey-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex-shrink: 0; gap: 5px; padding: 10px 14px; border-bottom: 1px solid #34464f; }
+.survey-steps > button { display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: transparent; padding: 7px 3px; font-size: 11px; color: #95a9b0; }
+.survey-steps > button > span { display: grid; place-items: center; width: 19px; height: 19px; border: 1px solid #40565f; border-radius: 50%; font: 10px 'IBM Plex Mono', monospace; }
+.survey-steps > button[aria-current=step] { background: #294239; color: #b7ecd5; }
+.survey-steps > button[aria-current=step] > span { background: #a5e2c6; border-color: #a5e2c6; color: #142a23; }
+.survey-steps small { color: #a5e2c6; font: 10px 'IBM Plex Mono', monospace; }
+.survey-content { flex: 1; padding-top: 16px; }
+.survey-document { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 9px; padding-bottom: 17px; border-bottom: 1px solid #2d4149; }
+.survey-document > label { flex: 1 1 170px; }
+.survey-document > div { display: flex; gap: 6px; padding-bottom: 1px; }
+.survey-document button { padding: 7px; font-size: 10px; white-space: nowrap; }
+.survey-document label, .survey-design label, .survey-spacing label { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: #9aabb2; font-size: 10px; }
+.survey-document input:not([type=file]) { width: 100%; padding: 7px 0; border: 0; border-bottom: 1px solid #40565f; border-radius: 0; background: transparent; color: #e2ece9; font: 14px Inter, sans-serif; }
+.survey-design input, .survey-design select, .survey-spacing input { width: 100%; min-width: 0; }
+.survey-section-heading { display: flex; flex-direction: column; gap: 5px; margin: 18px 0 12px; }
+.survey-section-heading h3 { margin: 0; font-size: 12px; font-weight: 500; color: #d3e0e5; }
+.survey-section-heading > span { font-size: 10px; color: #849ba5; }
+.survey-patterns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.survey-patterns > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 83px; padding: 7px 3px 9px; color: #a5bbc4; background: #192a31; }
+.survey-patterns svg { width: 50px; height: 40px; }
+.survey-patterns span { font-size: 9px; white-space: nowrap; }
+.survey-patterns > button[aria-pressed=true] { border-color: #83bba2; color: #b7ecd5; background: #233d34; }
+.survey-saved-route { margin-top: 14px; }
+.survey-fields { gap: 12px; margin: 0 0 15px; }
+.survey-fields input, .survey-spacing input { font: 12px 'IBM Plex Mono', monospace; }
+.survey-design .survey-flip { flex-direction: row; align-items: center; gap: 8px; padding-top: 14px; }
+.survey-flip input { width: auto; margin: 0; }
+.survey-placement { display: flex; flex-wrap: wrap; gap: 7px; }
+.survey-placement button { font-size: 10px; }
+.survey-transform-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; }.survey-transform-actions button { font-size: 10px; }.survey-transform-actions button[aria-pressed=true] { border-color: #83bba2; color: #b7ecd5; }
+.survey-tool .survey-help { color: #829ba5; font-size: 10px; line-height: 1.65; margin: 11px 0 2px; }
+.survey-tool .survey-file-message { color: #a5e2c6; font-size: 10px; margin: 10px 0 0; overflow-wrap: anywhere; }
+.survey-mode { display: flex; align-items: center; gap: 8px; margin-top: 17px; color: #b7ecd5; }
+.survey-mode strong { font-size: 12px; font-weight: 500; }.survey-mode small { margin-left: auto; font-size: 9px; color: #8ca69b; }
+.survey-spacing { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 18px; margin-top: 18px; }
+.survey-tool .survey-spacing p { color: #829ba5; font-size: 10px; margin: 0; }
+.survey-tool .survey-empty { border: 1px dashed #40565f; padding: 16px; margin: 14px 0; font-size: 11px; }
+.survey-checks { border: 1px solid #344a53; border-radius: 5px; padding: 2px 13px; }
+.survey-checks > div { display: flex; align-items: center; gap: 11px; padding: 12px 0; border-bottom: 1px solid #2d4149; }
+.survey-checks > div:last-child { border-bottom: 0; }.survey-checks > div > span { font-size: 16px; color: #829ba5; }.survey-checks > div[data-ready=true] > span { color: #a5e2c6; }
+.survey-checks strong, .survey-launch-paths strong { display: block; font-size: 11px; font-weight: 500; }.survey-checks small, .survey-launch-paths small { display: block; margin-top: 5px; font-size: 10px; color: #8da3ad; }
+.survey-launch-paths { margin: 15px 0; }.survey-launch-paths > div { display: flex; align-items: center; gap: 9px; padding: 10px 0; border-bottom: 1px solid #2d4149; }
+.survey-launch-paths i { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }.survey-launch-paths > div > span { margin-left: auto; max-width: 145px; color: #8da3ad; font-size: 9px; text-align: right; }.survey-launch-paths .is-ready { color: #a5e2c6; }.survey-launch-paths .is-error { color: #f1c979; }
+.survey-sequence { padding: 12px; border: 1px solid #34564a; border-radius: 4px; background: #1c302b; }.survey-sequence > span { font: 8px 'IBM Plex Mono', monospace; letter-spacing: 1.1px; color: #8cbaa5; }.survey-tool .survey-sequence p { color: #b7e5d1; font-size: 11px; margin: 7px 0; }.survey-sequence small { color: #8da99e; font-size: 9px; line-height: 1.6; }
+.survey-advanced { margin-bottom: 5px; }
+.survey-footer { flex-shrink: 0; padding: 13px 18px; border-top: 1px solid #40565f; background: #192a31; }
+.survey-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; }.survey-summary strong { display: block; font-size: 11px; font-weight: 500; }.survey-summary span { display: block; margin-top: 5px; color: #8da3ad; font: 9px 'IBM Plex Mono', monospace; }.survey-summary button { color: #afccbf; font-size: 10px; }
+.survey-tool .survey-status { color: #9fb6bf; font-size: 10px; line-height: 1.5; margin: 12px 0; }
+.survey-primary-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }.survey-primary-actions button { min-height: 40px; font-size: 12px; }.survey-primary-actions .survey-upload { border-color: #71968a; color: #b9e8d4; }
+.survey-tool .survey-next, .survey-primary-actions .survey-start { background: #a5e2c6; border-color: #a5e2c6; color: #122a22; font-weight: 600; }.survey-tool .survey-next:hover:not(:disabled), .survey-primary-actions .survey-start:hover:not(:disabled) { background: #b8efd5; }
+.survey-tool .survey-next { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; padding: 9px 13px; }
+.survey-secondary-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; }.survey-secondary-actions button { padding: 5px 8px; font-size: 10px; color: #a5e2c6; }.survey-secondary-actions .survey-stop { color: #f0aca5; }
+@media (max-width: 700px) { .survey-tool { width: calc(100% - 24px); max-width: calc(100% - 24px); height: 760px; max-height: calc(84% - 12px); top: auto; bottom: 12px; }.survey-heading { padding: 11px 14px; }.survey-heading h2 { font-size: 16px; margin: 0; }.survey-action-toolbar { padding: 8px 14px; }.survey-library { display: flex; align-items: center; gap: 8px; padding: 8px 14px; }.survey-library-heading { order: 2; margin: 0; }.survey-library-heading > span { display: none; }.survey-library-controls { flex: 1; min-width: 0; }.survey-steps { padding: 6px 10px; }.survey-content { padding: 12px 14px; }.survey-footer { padding: 11px 14px; }.survey-document { padding-bottom: 12px; }.survey-section-heading { margin-top: 14px; }.survey-summary span { font-size: 8px; } }

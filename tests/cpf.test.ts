@@ -40,6 +40,15 @@ test('fleet launch waits for PF phase; failures prevent CPF start; stop still at
 test('fleet contract rejects duplicate targets, invalid topology and invalid geometry',()=>{
  const request={generation:'source',action:'upload',members:[{vehicleId:'red0',sections:[section]}]};assert.ok(isCpfRequest(request));assert.equal(isCpfRequest({...request,members:[...request.members,...request.members]}),false);assert.equal(isCpfRequest({...request,action:'topology',topology:[1,0,0,1]}),false);assert.equal(isCpfRequest({...request,members:[{vehicleId:'red0',sections:[{...section,speed:NaN}]}]}),false);
 });
+test('solo Survey path upload, PF start and PF stop work without a cooperative node', async () => {
+ const s=setup();
+ const request={generation:s.pf.generationId,members:[{vehicleId:'red0',sections:[section]}]};
+ for(const action of ['upload','start-pf','stop-pf'] as const){
+  assert.equal(isCpfRequest({...request,action}),true);
+  assert.equal((await s.run({...request,action}))[0].success,true);
+ }
+ assert.deepEqual(s.calls.map(call=>call.name),['/red0/ResetPath','/red0/SpawnLinePath','/red0/SetConstVdVehicle','/red0/path_following/Start','/red0/path_following/Stop']);
+});
 
 
 test('CPF gains use atomic ROS double parameter updates while PF is active, with no mission commands',async()=>{

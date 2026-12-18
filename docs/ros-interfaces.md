@@ -1,0 +1,70 @@
+# ROS interfaces
+
+Polar talks to ROS 2 only through one rosbridge + rosapi instance on the GCS. That instance must share a ROS domain with the vehicles and have the Farol2 workspace sourced so it can translate Farol2 message types. Polar never publishes or calls anything unless an operator explicitly asks it to.
+
+Every vehicle-specific name below lives under the vehicle's namespace, shown as `/<vehicle>`. Polar discovers vehicles by looking for `/<vehicle>/nav/filter/state`, for example `/myellow0/nav/filter/state`, and uses the namespace as the vehicle ID.
+
+Two components connect to rosbridge:
+
+- **Browser:** each operator's browser, for live navigation and simple commands.
+- **Server:** one shared connection from the Polar server, for plot history, tuning and fleet operations.
+
+## Discovery
+
+| Service | Used by | Rate |
+| --- | --- | --- |
+| `/rosapi/topics` | Browser, Server | Every 3 s |
+| `/rosapi/services` | Server (path-following services) | Every 3 s |
+
+## Subscribed topics
+
+| Topic | Type | Used by | Purpose |
+| --- | --- | --- | --- |
+| `/<vehicle>/nav/filter/state` | `farol2_interfaces/msg/NavigationState` | Browser, Server | Position, telemetry, trails |
+| `/<vehicle>/inner_loop/status` | `farol2_inner_loop/msg/InnerLoopStatus` | Browser, Server | Controller modes |
+| `/<vehicle>/inner_loop/ref/{velocity,attitude,angular_velocity}` | `geometry_msgs/msg/Vector3` | Browser, Server | Reference values |
+| `/<vehicle>/inner_loop/ref/{depth,altitude}` | `std_msgs/msg/Float32` | Browser, Server | Reference values |
+| `/<vehicle>/planning/vertical_status` | `farol2_planning/msg/VerticalManagerStatus` | Browser | Dive / Surface state |
+| `/<vehicle>/mission_status` | `std_msgs/msg/Int8` | Server | Mission mode: 0 idle, 4 waypoint, 6 path following |
+| `/<vehicle>/path_following/debug` | `farol2_path_following/msg/PFDebug` | Server | Path-following plots |
+| `/simulation/stats` | `diagnostic_msgs/msg/DiagnosticArray` | Browser | SIM readout (optional) |
+
+Subscriptions request at most 10 Hz with a queue of 1 (1 Hz for `/simulation/stats`). `mission_status` is not throttled, so mode changes are never missed.
+
+## Published topics
+
+| Topic | Type | Sent when |
+| --- | --- | --- |
+| `/<vehicle>/mission_status` | `std_msgs/msg/Int8` `{data: 0}` | **Stop** |
+| `/<vehicle>/addons/Mission_String` | `std_msgs/msg/String` (Ponte v3 text) | Mission tool **Upload & start**. The vehicle starts following immediately. |
+
+## Services called
+
+| Service (under `/<vehicle>/`) | Type | Called by | Feature |
+| --- | --- | --- | --- |
+| `waypoint/send_wp_standard` | `farol2_waypoint/srv/SendWpType1` | Browser | Go here (`x` = northing, `y` = easting, in the vehicle's UTM zone) |
+| `planning/dive_to_depth` | `farol2_planning/srv/DiveToDepth` | Browser | Dive |
+| `planning/dive_to_altitude` | `farol2_planning/srv/DiveToAltitude` | Browser | Dive |
+| `planning/surface` | `std_srvs/srv/Trigger` | Browser | Surface |
+| `inner_loop/get_parameters` | `rcl_interfaces/srv/GetParameters` | Server | PID editor: read current gains |
+| `inner_loop/change_pid_params` | `farol2_inner_loop/srv/ChangePidParams` | Server | PID editor: apply |
+| `path_following/Start`, `path_following/Stop` | `std_srvs/srv/Trigger` | Server | Path following |
+| `path_following/Set<Method>` | `std_srvs/srv/Trigger` | Server | Select a method, e.g. `SetIlos` |
+| `path_following/UpdateGains` | `farol2_path_following/srv/UpdateGainsPF` | Server | Path-following gains |
+| `path_following/ResetVT` | `farol2_path_following/srv/ResetVT` | Server | Reset virtual target |
+| `ResetPath` | `farol2_planning/srv/ResetPath` | Server | CPF / Survey upload |
+| `SpawnLinePath`, `SpawnArc2DPath` | `farol2_planning/srv/SpawnLine`, `SpawnArc2D` | Server | CPF / Survey upload |
+| `SetConstVdVehicle` | `farol2_planning/srv/SetConstSpeed` | Server | CPF / Survey upload |
+| `cooperative/Start`, `cooperative/Stop` | `std_srvs/srv/Trigger` | Server | CPF start/stop |
+| `cooperative/ChangeTopology` | `farol2_cpf/srv/ChangeTopology` | Server | CPF topology |
+| `cooperative/cpf/get_parameters` | `rcl_interfaces/srv/GetParameters` | Server | Read CPF configuration and gains |
+| `cooperative/cpf/set_parameters_atomically` | `rcl_interfaces/srv/SetParametersAtomically` | Server | Tune CPF |
+
+Service calls time out after 5 s.
+
+## Conventions
+
+- **Freshness:** navigation counts as Live for 5 s after it is *received*, by browser or server clock. The ROS header stamp, which may be simulation time, is not used for this.
+- **Units:** angles in navigation and references are degrees, and heading is clockwise from north. Path-following debug angles arrive in radians and are converted for display.
+- **Missing values:** `NaN`, `null` or `"NaN"` in floating-point fields mean "not available" and are shown as `–`. Malformed messages are rejected with a warning, and the last valid state is kept.
+- **Altitude reference** means clearance above the seabed (`NavigationState.altimeter`), not WGS 84 altitude.

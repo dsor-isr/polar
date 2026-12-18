@@ -1,0 +1,15 @@
+.git
+.agents
+.codex
+.aws
+node_modules
+dist
+build-server
+data
+test-results
+playwright-report
+__pycache__
+*.pyc
+.env*
+*.local
+tests

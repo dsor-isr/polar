@@ -10,6 +10,7 @@
     "start": "node build-server/server/index.js",
     "preview": "vite preview --host 127.0.0.1",
     "test": "tsx --test tests/*.test.ts",
+    "test:gcs": "python3 -B -m unittest discover -s tests -p gcs_launcher_test.py",
     "test:e2e": "playwright test"
   },
   "dependencies": {

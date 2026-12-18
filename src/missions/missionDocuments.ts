@@ -17,6 +17,7 @@ function savedMission(mission: Mission) {
     origin: mission.origin, zone: mission.zone, north: mission.north,
     preset: mission.preset, width: mission.width, height: mission.height,
     rotation: mission.rotation, count: mission.count, speed: mission.speed,
+    ...(mission.mirrored ? { mirrored: true } : {}),
     ...(mission.formation.length ? { formation: mission.formation } : {}),
     segments: mission.segments.map(({ vehicle, ...segment }) => ({ ...segment, ...(vehicle === -1 ? {} : { vehicle }) })),
   };
@@ -38,6 +39,7 @@ function restoredMission(value: unknown): Mission {
     origin: mission.origin, zone: mission.zone, north: mission.north,
     preset: mission.preset, width: mission.width, height: mission.height,
     rotation: mission.rotation, count: mission.count, speed: mission.speed,
+    ...(mission.mirrored ? { mirrored: true } : {}),
     formation: mission.formation, segments: mission.segments,
   };
 }

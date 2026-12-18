@@ -14,6 +14,7 @@ export type PathSegment = { kind: 'line'; start: Point2; end: Point2; speed: num
 export type Mission = {
   id: string; name: string; vehicleId: string; zone: number; north: boolean; origin: Point2;
   preset: Preset; width: number; height: number; rotation: number; count: number; speed: number;
+  mirrored?: boolean;
   segments: PathSegment[]; formation: { vehicle: number; along: number; across: number }[];
 };
 export const newMissionId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (value) => value.toString(16).padStart(8, '0')).join('');
@@ -117,7 +118,10 @@ export function regenerate(mission: Mission): Mission {
     for (let i = 0; i < n; i++) { line(p, q); arc(q, bottom, t, -1); line(t, s); arc(s, top, p, 1); }
     line(p, q);
   }
-  return { ...mission, segments: segments.map((s) => mapSegment(s, (p) => rotate(p, mission.rotation))) };
+  return { ...mission, segments: segments.map((segment) => {
+    const transformed = mapSegment(segment, point => rotate(mission.mirrored ? [-point[0], point[1]] : point, mission.rotation));
+    return transformed.kind === 'arc' && mission.mirrored ? { ...transformed, direction: transformed.direction === 1 ? -1 : 1 } : transformed;
+  }) };
 }
 export function changePreset(mission: Mission, preset: Preset): Mission {
   let count = mission.count, height = mission.height;
@@ -151,6 +155,20 @@ export function transformMission(mission: Mission, width: number, height: number
   if (mission.segments.some((s) => s.kind === 'arc')) { const scale = Math.abs(sx - 1) > Math.abs(sy - 1) ? sx : sy; sx = scale; sy = scale; }
   return { ...mission, width: mission.width * sx, height: mission.height * sy, rotation,
     segments: mission.segments.map((s) => mapSegment(s, (p) => { const local = rotate(p, -mission.rotation); return rotate([local[0] * sx, local[1] * sy], rotation); })) };
+}
+
+// Reflect east/west about the mission centre in the north-up map frame.
+// Reflection reverses arc traversal and heading; keep the preset recipe so
+// subsequent dimension, speed and count edits retain the mirrored shape.
+export function mirrorMissionHorizontally(mission: Mission): Mission {
+  const { mirrored, ...original } = mission;
+  return { ...original, ...(mirrored ? {} : { mirrored: true }), rotation: mission.rotation ? -mission.rotation : 0,
+    segments: mission.segments.map(segment => {
+      const reflected = mapSegment(segment, point => [point[0] === 0 ? 0 : -point[0], point[1]]);
+      if (reflected.kind === 'arc') return { ...reflected, direction: reflected.direction === 1 ? -1 : 1 };
+      if (reflected.kind === 'point') return { ...reflected, heading: -reflected.heading };
+      return reflected;
+    }) };
 }
 
 // Resize in the mission's rotated frame, keeping the opposite handle fixed.

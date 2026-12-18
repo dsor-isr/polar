@@ -1,7 +1,7 @@
 # Polar
 
 Polar is a marine robotics ground control station replacing legacy Ponte.
-Read `docs/project.md` for requirements, architecture decisions, and open questions.
+Read `docs/design/project.md` for requirements, architecture decisions, and open questions. User documentation is in `docs/` (see `README.md` for the index).
 
 ## Coding standards
 
@@ -23,7 +23,8 @@ Read `docs/project.md` for requirements, architecture decisions, and open questi
 - Keep changes focused. Avoid speculative abstractions, unnecessary dependencies, and unrelated refactors.
 - Add dependencies only for a concrete need; prefer existing utilities when suitable.
 - Keep credentials out of source code and logs.
-- Record requirements and architecture decisions in `docs/project.md`; keep this file about working conventions.
+- Record requirements and architecture decisions in `docs/design/project.md`; keep this file about working conventions.
+- When user-facing behaviour, setup, configuration, or ROS interfaces change, update the matching guide in `docs/`. Keep `README.md` a short overview; keep the guides concise and task-focused, with implementation detail in `docs/design/project.md`.
 
 ## Legacy reference
 
@@ -32,7 +33,7 @@ Read `docs/project.md` for requirements, architecture decisions, and open questi
 
 ## Verification and commands
 
-- From the Polar root: `npm install`, `npm run dev`, `npm run build`, `npm test`, and `npm run test:e2e`. No lint command is configured yet.
+- From the Polar root: `npm install`, `npm run dev`, `npm run build`, `npm test`, `npm run test:e2e`, and `npm run test:gcs` (launcher). No lint command is configured yet.
 - Browser tests use system Chromium (`/usr/bin/chromium`); set `CHROMIUM_PATH` for another installation. Imagery checks require internet access.
 - Run the checks relevant to each change. Test meaningful behavior, especially data conversion, freshness, and command handling; avoid tests that merely mirror implementation.
 - For UI changes, inspect the running interface when browser tooling is available. Report what was verified and any remaining limitations.

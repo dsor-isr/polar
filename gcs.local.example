@@ -1,0 +1,5 @@
+# Copy to gcs.local (ignored by Git). Leave paths unset to inherit your shell.
+# POLAR_ROS_SETUP=/opt/ros/jazzy/setup.bash
+# POLAR_FAROL_SETUP=/path/to/farol2_workspace/install/setup.bash
+# ROS_DOMAIN_ID=0
+# POLAR_PORT=5180

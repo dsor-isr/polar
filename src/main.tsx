@@ -6,6 +6,7 @@ import { LogbookPage } from './logbook/LogbookPage';
 import { readDetachedLogbook } from './logbook/detachedLogbook';
 import 'ol/ol.css';
 import './styles.css';
+import './survey/survey.css';
 
 const startupWarning = migrateBrowserBranding();
 const logbookTab = window.location.pathname.replace(/\/$/, '') === '/logbook';

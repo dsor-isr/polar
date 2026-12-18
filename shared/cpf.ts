@@ -1,5 +1,5 @@
 import { isRecord } from './telemetry.js';
-export const cpfActions = ['upload', 'start-pf', 'start-cpf', 'start-mission', 'stop-cpf', 'stop-mission', 'topology', 'gains'] as const;
+export const cpfActions = ['upload', 'start-pf', 'start-cpf', 'start-mission', 'stop-pf', 'stop-cpf', 'stop-mission', 'topology', 'gains'] as const;
 export const cpfGainKeys = ['k_epsilon', 'c0', 'c1', 'alpha'] as const;
 export type CpfGainKey = typeof cpfGainKeys[number];
 export type CpfGains = Record<CpfGainKey, number>;

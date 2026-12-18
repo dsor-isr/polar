@@ -1,0 +1,18 @@
+services:
+  polar:
+    build: .
+    # ROS stays native on the Linux GCS; the collector reaches its local bridge.
+    network_mode: host
+    init: true
+    environment:
+      POLAR_HOST: 0.0.0.0
+      PORT: ${POLAR_PORT:-5180}
+      POLAR_ROSBRIDGE_URL: ws://127.0.0.1:9090
+      POLAR_LOGBOOK_DIR: /app/data/logbooks
+      POLAR_TELEMETRY_DIR: /app/data/telemetry
+    volumes:
+      - gcs_data:/app/data
+    stop_grace_period: 10s
+
+volumes:
+  gcs_data:

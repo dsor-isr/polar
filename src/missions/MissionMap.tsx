@@ -9,7 +9,7 @@ import type { Mission, PathSegment, Point2 } from './missions';
 
 type Props = { map: Map; missions: Mission[]; selectedId: string | null; active: boolean; movePoints: boolean;
   drawing: boolean; drawingAnchor: Point2 | null; preview: PathSegment[]; onSelect: (id: string) => void; onChange: (mission: Mission) => void; onError: (message: string) => void;
-  editingMission?: Mission; colors?: Record<string, string>; label?: string };
+  editingMission?: Mission; colors?: Record<string, string>; label?: string; selectable?: boolean; rotationSnapDegrees?: number };
 type Drag = { mission: Mission; kind: 'move' | 'resize' | 'rotate' | 'point'; anchor: Point2; axis?: Point2; segment?: number; role?: 'start' | 'end' | 'middle' | 'position' };
 
 function changePoint(mission: Mission, index: number, role: NonNullable<Drag['role']>, point: Point2): Mission {
@@ -35,7 +35,7 @@ function changePoint(mission: Mission, index: number, role: NonNullable<Drag['ro
   }
   return { ...mission, preset: 'custom', segments };
 }
-export function MissionMap({ map, missions, selectedId, active, movePoints, drawing, drawingAnchor, preview, onSelect, onChange, onError, editingMission, colors, label = 'Mission paths' }: Props) {
+export function MissionMap({ map, missions, selectedId, active, movePoints, drawing, drawingAnchor, preview, onSelect, onChange, onError, editingMission, colors, label = 'Mission paths', selectable = false, rotationSnapDegrees = 5 }: Props) {
   const [layerElement] = useState(() => document.createElement('div'));
   useEffect(() => {
     // Participate in OpenLayers' layer order so trajectories can render above paths.
@@ -61,7 +61,11 @@ export function MissionMap({ map, missions, selectedId, active, movePoints, draw
   const pixel = (m: Mission, p: Point2) => map.getPixelFromCoordinate(fromLonLat(localToLonLat(m, p)));
   const cursor = (m: Mission, event: PointerEvent): Point2 => lonLatToLocal(m, toLonLat(map.getEventCoordinate(event.nativeEvent)) as Point2);
   const begin = (event: PointerEvent, mission: Mission, kind: Drag['kind'], extra: Partial<Drag> = {}) => {
-    if (!active || drawing || event.button !== 0) return;
+    if (drawing || event.button !== 0) return;
+    if (!active) {
+      if (selectable) { event.preventDefault(); event.stopPropagation(); onSelect(mission.id); }
+      return;
+    }
     mission = editingMission ?? mission;
     event.preventDefault(); event.stopPropagation(); onSelect(mission.id);
     dragRef.current = { mission, kind, anchor: cursor(mission, event), ...extra };
@@ -91,7 +95,7 @@ export function MissionMap({ map, missions, selectedId, active, movePoints, draw
         else if (drag.kind === 'resize') next = resizeMissionFromHandle(m, drag.axis!, p, event.shiftKey ? 10 : 0);
         else {
           let angle = Math.atan2(p[0], p[1]) * 180 / Math.PI;
-          if (event.shiftKey) angle = Math.round(angle / 5) * 5;
+          if (event.shiftKey) angle = Math.round(angle / rotationSnapDegrees) * rotationSnapDegrees;
           next = transformMission(m, m.width, m.height, angle);
         }
         lastRef.current = next; onChange(next);
@@ -105,9 +109,11 @@ export function MissionMap({ map, missions, selectedId, active, movePoints, draw
     }}
     onPointerCancel={() => { dragRef.current = null; }} onLostPointerCapture={() => { dragRef.current = null; pointerRef.current = null; }}>
     {missions.map((mission) => <g key={mission.id} className={`mission-drawing${mission.id === selectedId && active ? ' is-selected' : ''}`} data-mission-id={mission.id}>
-      <path d={path(mission, mission.segments)} className="mission-path-halo" />
+      <path d={path(mission, mission.segments)} className="mission-path-halo" style={{ pointerEvents: selectable ? 'stroke' : undefined, cursor: selectable ? 'pointer' : undefined }} onPointerDownCapture={event => { if (selectable) begin(event, mission, 'move'); }} />
       <path d={path(mission, mission.segments)} className={`mission-path${mission.id === selectedId && active ? ' is-selected' : ''}`}
-        style={{ stroke: colors?.[mission.id], pointerEvents: active && !drawing ? 'stroke' : 'none' }} onPointerDownCapture={(e) => begin(e, mission, 'move')} />
+        style={{ stroke: colors?.[mission.id], pointerEvents: (active || selectable) && !drawing ? 'stroke' : 'none' }} onPointerDownCapture={(e) => begin(e, mission, 'move')}
+        role={selectable ? 'button' : undefined} tabIndex={selectable ? 0 : undefined} aria-label={selectable ? `Edit ${mission.name}` : undefined}
+        onKeyDown={event => { if (selectable && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); event.stopPropagation(); onSelect(mission.id); } }}><title>{mission.name}</title></path>
       {mission.segments.map((s, i) => {
         if (s.kind === 'point') return null;
         const samples = segmentPoints(s), index = Math.max(1, Math.floor(samples.length / 2));

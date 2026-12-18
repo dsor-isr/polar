@@ -18,6 +18,7 @@ export function validateMission(value: unknown): asserts value is Mission {
     || !point(value.origin) || !finite(value.zone) || !Number.isInteger(value.zone) || value.zone < 1 || value.zone > 60 || typeof value.north !== 'boolean'
     || !PRESETS.some((preset) => preset.value === value.preset) || !finite(value.width) || value.width <= 0 || !finite(value.height) || value.height <= 0
     || !finite(value.rotation) || !finite(value.speed) || value.speed <= 0 || !finite(value.count) || !Number.isInteger(value.count) || value.count < 1 || value.count > 200
+    || (value.mirrored !== undefined && typeof value.mirrored !== 'boolean')
     || !Array.isArray(value.segments) || value.segments.length > 10000 || !value.segments.every(validSegment)
     || !Array.isArray(value.formation) || !value.formation.every((f: unknown) => isRecord(f) && finite(f.vehicle) && Number.isInteger(f.vehicle) && f.vehicle > 0 && finite(f.along) && finite(f.across))) {
     throw new Error('Invalid mission document or segment geometry.');

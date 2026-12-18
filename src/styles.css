@@ -46,9 +46,10 @@ h1 { margin: 0; font-size: 23px; font-weight: 600; letter-spacing: -1px; }
 .map .ol-attribution { right: 0; bottom: 29px; max-width: calc(100% - 24px); background: #111c24e8; border-radius: 0; padding: 3px 8px; }
 .ol-attribution ul { font-size: 9px; color: #d2dcdf; text-shadow: none; }
 .ol-attribution a { color: #d2dcdf; }
-.coordinate-bar { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; padding: 15px 25px; min-height: 77px; border-top: 1px solid #334047; }
+.coordinate-bar { display: flex; align-items: center; gap: 8px 24px; flex-wrap: wrap; flex-shrink: 0; padding: 8px 25px; min-height: 36px; border-top: 1px solid #334047; }
 .coordinate-source { color: #acbbc1; display: flex; align-items: center; gap: 8px; font-size: 11px; min-width: 83px; }
-.coordinate-group { display: flex; flex-direction: column; gap: 7px; }
+.coordinate-group { display: flex; align-items: center; gap: 10px; max-width: 100%; }
+.coordinate-group > .eyebrow { white-space: nowrap; }
 output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .coordinate-separator { color: #6d818b; margin: 0 10px; }
 .utm-zone { color: #b3e5cd; margin-right: 7px; }
@@ -337,8 +338,8 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
   .vehicle-telemetry { padding: 10px 15px 14px; }
   .vehicle-telemetry h2 { font-size: 15px; margin: 6px 0 10px; }
 }
-@media (max-width: 700px) { .app-header { height: 56px; padding: 0 15px; } .app-description, .brand-divider { display: none; } .coordinate-bar { gap: 15px; padding: 12px 15px; } .coordinate-source { display: none; } output { font-size: 11px; } }
-@media (max-width: 460px) { .coordinate-bar { flex-direction: column; align-items: flex-start; gap: 12px; } .coordinate-group { gap: 4px; } .coordinate-grid text { font-size: 9px; } }
+@media (max-width: 700px) { .app-header { height: 56px; padding: 0 15px; } .app-description, .brand-divider { display: none; } .coordinate-bar { gap: 7px 16px; padding: 8px 15px; } .coordinate-source { display: none; } output { font-size: 11px; } }
+@media (max-width: 460px) { .coordinate-group { flex-wrap: wrap; gap: 3px 8px; } .coordinate-grid text { font-size: 9px; } }
 @media (max-width: 700px) {
   .app-header { height: auto; min-height: 56px; }
   .connection-controls { margin-left: auto; }

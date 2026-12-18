@@ -382,7 +382,7 @@ test('sidebar reservation and window arrangement move the CPF panel without chan
   await page.getByRole('button',{name:'Open sidebar',exact:true}).click();
   const free=(await page.locator('.window-workspace').boundingBox())!;
   await expect.poll(async()=>(await panel.boundingBox())!.x).toBeGreaterThanOrEqual(free.x);
-  await page.getByRole('button',{name:'Arrange windows',exact:true}).click();
+  await page.getByRole('button',{name:'Tile windows',exact:true}).click();
   expect(await savedFleet(page)).toEqual(plan);expect(actions).toHaveLength(0);
   const bounds=(await panel.boundingBox())!;expect(bounds.x).toBeGreaterThanOrEqual(free.x);expect(bounds.x+bounds.width).toBeLessThanOrEqual(free.x+free.width);
 });

@@ -3,8 +3,7 @@ import type { KeyboardEvent, PointerEvent, RefObject } from 'react';
 import { useWorkspaceWindow, windowPosition } from '../windows/WindowWorkspace';
 
 type Position = { x: number; y: number };
-const storageKey = 'polar-cpf-panel-position.v1';
-function readPosition(): Position | null {
+function readPosition(storageKey: string): Position | null {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
     if (value && typeof value === 'object' && 'x' in value && 'y' in value && typeof value.x === 'number' && typeof value.y === 'number'
@@ -13,8 +12,8 @@ function readPosition(): Position | null {
   return null;
 }
 
-export function useCpfPanelDrag(panelRef: RefObject<HTMLElement | null>, active: boolean) {
-  const [position, setPosition] = useState<Position | null>(readPosition);
+export function useCpfPanelDrag(panelRef: RefObject<HTMLElement | null>, active: boolean, storageKey = 'polar-cpf-panel-position.v1') {
+  const [position, setPosition] = useState<Position | null>(() => readPosition(storageKey));
   const [moving, setMoving] = useState(false);
   const drag = useRef<{ pointerId: number; element: HTMLElement; clientX: number; clientY: number; start: Position; original: Position | null } | null>(null);
   const area = useWorkspaceWindow(panelRef, active, { kind: 'planner', position, minimum: { width: 1, height: 1 }, placement: matchMedia('(max-width: 700px)').matches ? 'bottom-left' : 'left', onLayout: rect => setPosition({ x: rect.x, y: rect.y }) });
