@@ -3,7 +3,8 @@ import type { Dispatch, SetStateAction } from 'react';
 import type Map from 'ol/Map.js';
 import { fromLonLat, toLonLat } from 'ol/proj.js';
 import { isRecord } from '../../shared/telemetry';
-import type { CpfAction, CpfMember } from '../../shared/cpf';
+import { isCpfFleetName } from '../../shared/cpf';
+import type { CpfAction, CpfFleetAssignment, CpfMember } from '../../shared/cpf';
 import { localToLonLat, regenerate, segmentPoints, transformMission } from './missions';
 import type { Mission, Point2 } from './missions';
 import { readCpfMissionDocument, validateMission } from './missionFiles';
@@ -15,6 +16,7 @@ import { cpfMemberFromMission, readCpfConfig, readCpfGeneration, sendCpfAction }
 import type { CpfConfig } from '../cpf/cpfClient';
 import type { CpfOutcome } from '../cpf/CpfVehicleList';
 import { useCpfPanelDrag } from '../cpf/useCpfPanelDrag';
+import { currentTopology, reorderTopology, suggestFleetName, vehiclesToLeave } from '../cpf/cpfFleet';
 import { generateSurveyPaths, readSurveyDocument } from '../survey/surveyPlan';
 
 function loadPlan(storageKey: string): CpfPlan | null {
@@ -39,13 +41,18 @@ type Options = {
 
 // CPF and Survey share acknowledged path preparation and fleet sequencing;
 // each tool keeps its own draft, window position and session acknowledgements.
+// Outcome text of a started cooperative mission; a topology applied mid-mission extends it.
+export const FLEET_STARTED = 'PF + CPF start acknowledged';
+
 export function usePathPlanner({ map, active, vehicles, onClose, storageKey = 'polar-cpf-plan.v2',
   positionKey = 'polar-cpf-panel-position.v1', allowSingleVehicle = false, initialVehicleId, invalidateUploads = false, planState, onImportPlans }: Options) {
   const [storedPlan, setStoredPlan] = useState<CpfPlan | null>(() => planState ? null : loadPlan(storageKey));
   const plan = planState ? planState.plan : storedPlan;
   const setPlan = planState?.setPlan ?? setStoredPlan;
   const [configs, setConfigs] = useState<Record<string, CpfConfig>>({});
-  const [matrix, setMatrix] = useState<number[]>([]);
+  // Fleet name and topology edits; without them, the suggestion and the members' current topology apply.
+  const [fleetNameDraft, setFleetName] = useState<string | null>(null);
+  const [topologyDraft, setTopologyDraft] = useState<{ members: string[]; matrix: number[] } | null>(null);
   const [outcomes, setOutcomes] = useState<Record<string, CpfOutcome>>({});
   const [uploaded, setUploaded] = useState<Record<string, { signature: string; generation: string }>>({});
   const uploadContext = useRef(0);
@@ -70,6 +77,12 @@ export function usePathPlanner({ map, active, vehicles, onClose, storageKey = 'p
   const fittedPlanId = useRef<string | null>(null);
   const selected = plan?.vehicleIds ?? [];
   const signature = JSON.stringify(plan);
+  const suggestedFleetName = suggestFleetName(selected, vehicles);
+  const fleetName = fleetNameDraft?.trim() || suggestedFleetName;
+  // Members are in lane order; reordering lanes keeps an edited topology's links.
+  const matrix = (topologyDraft && reorderTopology(topologyDraft.members, topologyDraft.matrix, selected)) ?? currentTopology(fleetName, selected, vehicles);
+  const setMatrix = (update: (values: number[]) => number[]) => setTopologyDraft({ members: selected, matrix: update(matrix) });
+  const resetFleet = () => { setFleetName(null); setTopologyDraft(null); };
   const fleet = useMemo(() => {
     try { return { paths: plan ? allowSingleVehicle ? generateSurveyPaths(plan) : generateCpfFleet(plan) : [], error: null }; }
     catch (failure) { return { paths: [], error: failure instanceof Error ? failure.message : 'Cannot generate parallel paths.' }; }
@@ -177,10 +190,8 @@ export function usePathPlanner({ map, active, vehicles, onClose, storageKey = 'p
   const loadConfigurations = async (ids: string[]) => {
     const loaded: Record<string, CpfConfig> = {};
     await Promise.all(ids.map(async id => { try { loaded[id] = await readCpfConfig(id); } catch (failure) { throw new Error(`${id}: ${failure instanceof Error ? failure.message : 'Cannot read CPF configuration.'}`); } }));
-    const first = loaded[ids[0]];
-    if (!first || new Set(ids.map(id => loaded[id].id)).size !== ids.length || ids.some(id => loaded[id].matrix.length !== first.matrix.length || loaded[id].generation !== first.generation)) throw new Error('CPF configurations need unique vehicle IDs, equal topology sizes and the same ROS source.');
+    if (ids.some(id => loaded[id].generation !== loaded[ids[0]].generation)) throw new Error('CPF configurations must come from the same ROS source.');
     setConfigs(current => ({ ...current, ...loaded }));
-    setMatrix(current => current.length ? current : first.matrix);
     return loaded;
   };
   const run = async (action: CpfAction, targets = selected, debug = false) => {
@@ -191,9 +202,9 @@ export function usePathPlanner({ map, active, vehicles, onClose, storageKey = 'p
     try {
       let generation: string;
       const starting = action === 'start-mission' || (allowSingleVehicle && !cooperative && action === 'start-pf');
-      if (action === 'upload' || starting || action === 'topology') {
-        if (action !== 'topology' && (fleet.error || !generated.length)) throw new Error(fleet.error ?? 'Select the fleet vehicles first.');
-        if (cooperative || action === 'topology') {
+      if (action === 'upload' || starting || action === 'fleet') {
+        if (action !== 'fleet' && (fleet.error || !generated.length)) throw new Error(fleet.error ?? 'Select the fleet vehicles first.');
+        if (cooperative || action === 'fleet') {
           const loaded = await loadConfigurations(targets);
           generation = loaded[targets[0]].generation;
         } else generation = await readCpfGeneration(targets[0]);
@@ -210,23 +221,30 @@ export function usePathPlanner({ map, active, vehicles, onClose, storageKey = 'p
         if (mission.zone !== vehicle.navigation.utm_position.utm_zone || mission.north !== vehicle.navigation.utm_position.northp) throw new Error(`${vehicleId}: mission and navigation UTM frames must match. Use Place at vehicles.`);
         return cpfMemberFromMission(mission);
       });
+      // Uploading or applying the whole fleet assigns it: its name, its members
+      // in lane order and their topology. Individual vehicle actions keep the fleet.
+      let assignment: CpfFleetAssignment | undefined;
+      if (cooperative && !debug && (action === 'upload' || action === 'fleet')) {
+        if (!isCpfFleetName(fleetName)) throw new Error('Name the fleet with a letter, then letters, digits or _.');
+        assignment = { name: fleetName, topology: matrix, leave: vehiclesToLeave(fleetName, targets, vehicles) };
+      }
       if (action === 'upload') setUploaded(current => Object.fromEntries(Object.entries(current).filter(([id]) => !targets.includes(id))));
       setProgress(action === 'upload' ? `Uploading ${targets.length} generated paths…` : action === 'start-mission' ? 'Starting PF, then CPF across the fleet…' : 'Waiting for acknowledgements…');
-      const results = await sendCpfAction(generation, action, members, matrix);
-      const text = action === 'upload' ? 'Path uploaded' : action === 'start-mission' ? 'PF + CPF start acknowledged' : action === 'start-pf' && !cooperative ? 'PF start acknowledged' : action === 'stop-mission' ? 'Stop acknowledged' : action === 'topology' ? 'Topology applied' : `${action.replaceAll('-', ' ')} acknowledged`;
-      setOutcomes(current => ({ ...current, ...Object.fromEntries(results.map(result => [result.vehicleId, { text: result.success ? text : 'Action failed', detail: result.message, failed: !result.success }])) }));
-      if (action === 'upload' && context === uploadContext.current) setUploaded(current => ({ ...current, ...Object.fromEntries(results.filter(r => r.success).map(r => [r.vehicleId, { signature, generation }])) }));
+      const results = await sendCpfAction(generation, action, members, { fleet: assignment });
+      const text = action === 'upload' ? 'Path uploaded' : action === 'start-mission' ? FLEET_STARTED : action === 'start-pf' && !cooperative ? 'PF start acknowledged' : action === 'stop-mission' ? 'Stop acknowledged' : action === 'fleet' ? `Fleet ${fleetName} applied` : `${action.replaceAll('-', ' ')} acknowledged`;
+      setOutcomes(current => ({ ...current, ...Object.fromEntries(results.filter(result => targets.includes(result.vehicleId)).map(result => {
+        // A topology applied mid-mission leaves the mission shown as started.
+        const running = action === 'fleet' && !!current[result.vehicleId]?.text.startsWith(FLEET_STARTED);
+        return [result.vehicleId, { text: result.success ? (running ? `${FLEET_STARTED} · topology applied` : text) : 'Action failed', detail: result.message, failed: !result.success }];
+      })) }));
+      if (action === 'upload' && context === uploadContext.current) setUploaded(current => ({ ...current, ...Object.fromEntries(results.filter(r => r.success && targets.includes(r.vehicleId)).map(r => [r.vehicleId, { signature, generation }])) }));
       if (action === 'stop-mission' || action === 'stop-pf') setUploaded(current => Object.fromEntries(Object.entries(current).filter(([id]) => !targets.includes(id))));
-      if (results.some(result => !result.success)) setError('Some vehicles did not acknowledge the action. Open their menu for details or retry.');
+      // A vehicle leaving the fleet is not in the list, so report it here.
+      const notLeft = results.filter(result => !targets.includes(result.vehicleId) && !result.success);
+      if (notLeft.length) setError(`Fleet not changed. ${notLeft.map(result => `${result.vehicleId}: ${result.message}`).join(' ')}`);
+      else if (results.some(result => !result.success)) setError('Some vehicles did not acknowledge the action. Open their menu for details or retry.');
     } catch (failure) { setError(`${failure instanceof Error ? failure.message : 'Request failed; outcomes uncertain.'} No automatic retry.`); }
     finally { operation.current = false; setBusy(false); setProgress(null); }
-  };
-  const refreshConfiguration = async () => {
-    if (operation.current || !selected.length) return;
-    operation.current = true; setBusy(true); setError(null);
-    try { const loaded = await loadConfigurations(selected); setMatrix(loaded[selected[0]].matrix); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : 'Configuration unavailable.'); }
-    finally { operation.current = false; setBusy(false); }
   };
   const importFile = async (file: File | undefined) => {
     if (!file || operation.current) return;
@@ -243,15 +261,15 @@ export function usePathPlanner({ map, active, vehicles, onClose, storageKey = 'p
       // Imported designs require a new upload and fresh configuration reads.
       // Loading a file never acknowledges or changes a running ROS mission.
       fitted.current = false;
-      setUploaded({}); setOutcomes({}); setConfigs({}); setMatrix([]);
+      setUploaded({}); setOutcomes({}); setConfigs({}); resetFleet();
       setFileMessage(added ? `Added ${added} ${added === 1 ? 'survey' : 'surveys'} from ${file.name}.` : `Loaded ${file.name}.`);
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'Cannot load this mission file.'); }
     finally { operation.current = false; setBusy(false); }
   };
-  return { plan, setPlan, configs, matrix, setMatrix, outcomes, uploaded, busy, progress, error, setError,
-    tuning, setTuning, fileMessage, setFileMessage, fileInput, updateConfigs, panelRef, panelDrag, selected,
-    signature, fleet, generated, colors, allUploaded, uploadCount, cooperative, minimumVehicles, edit, patch,
-    selectVehicle, positionAtVehicles, fitFleet, run, refreshConfiguration, importFile };
+  return { plan, setPlan, configs, matrix, setMatrix, fleetNameDraft, setFleetName, fleetName, suggestedFleetName, resetFleet,
+    outcomes, uploaded, busy, progress, error, setError, tuning, setTuning, fileMessage, setFileMessage, fileInput,
+    updateConfigs, panelRef, panelDrag, selected, signature, fleet, generated, colors, allUploaded, uploadCount,
+    cooperative, minimumVehicles, edit, patch, selectVehicle, positionAtVehicles, fitFleet, run, importFile };
 }
 
 export type PathPlanner = ReturnType<typeof usePathPlanner>;

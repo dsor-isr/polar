@@ -84,7 +84,7 @@ export async function createTelemetryApi(directory: string, defaultUrl = process
           if (!id || !/^[\w-]+$/.test(id) || !collector.hasVehicle(id)) throw new ApiError(400, 'Unknown vehicle.');
           const cpfConnection = collector;
           const generation = pf.generationId;
-          const values = await cpfConnection.callService(`/${id}/cooperative/cpf/get_parameters`, 'rcl_interfaces/srv/GetParameters', { names: ['vehicle_id', 'adjacency_matrix', 'gains.event_triggered.k_epsilon', 'gains.event_triggered.c0', 'gains.event_triggered.c1', 'gains.event_triggered.alpha'] });
+          const values = await cpfConnection.callService(`/${id}/cpf/get_parameters`, 'rcl_interfaces/srv/GetParameters', { names: ['gains.event_triggered.k_epsilon', 'gains.event_triggered.c0', 'gains.event_triggered.c1', 'gains.event_triggered.alpha'] });
           if (cpfConnection !== collector || generation !== pf.generationId) throw new ApiError(409, 'ROS source changed during configuration read.');
           send({ generation, parameters: values, status: pf.snapshot(id, { metadataOnly: true }) }); return;
         }

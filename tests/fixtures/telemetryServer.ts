@@ -42,10 +42,10 @@ export async function telemetryServer(options: { pathFollowing?: boolean; pfSubs
         types: ['farol2_inner_loop/msg/InnerLoopStatus', 'farol2_interfaces/msg/NavigationState', ...Array(3).fill('geometry_msgs/msg/Vector3'), ...Array(2).fill('std_msgs/msg/Float32'), ...(options.pathFollowing ? ['std_msgs/msg/Int8', 'farol2_path_following/msg/PFDebug'] : [])],
       } }));
       if (request.op === 'call_service' && request.service === '/rosapi/services') socket.send(JSON.stringify({ op: 'service_response', id: request.id, result: true, values: { services: options.pathFollowing ? ['Start', 'Stop', 'UpdateGains', 'ResetVT', ...pfMethods.map((entry) => entry.service)].map((suffix) => `/medusa02/path_following/${suffix}`) : [] } }));
-      if (request.op === 'call_service' && request.service === '/medusa02/cooperative/cpf/get_parameters') socket.send(JSON.stringify({ op: 'service_response', id: request.id, result: true, values: { values: [
-        { type: 2, integer_value: 1 }, { type: 7, integer_array_value: [0,1,1,0] }, ...['k_epsilon','c0','c1','alpha'].map(key => ({ type: 3, double_value: cpfGains[key] })),
-      ] } }));
-      if (request.op === 'call_service' && request.service === '/medusa02/cooperative/cpf/set_parameters_atomically') {
+      if (request.op === 'call_service' && request.service === '/medusa02/cpf/get_parameters') socket.send(JSON.stringify({ op: 'service_response', id: request.id, result: true, values: { values:
+        ['k_epsilon','c0','c1','alpha'].map(key => ({ type: 3, double_value: cpfGains[key] })),
+      } }));
+      if (request.op === 'call_service' && request.service === '/medusa02/cpf/set_parameters_atomically') {
         if (!isRecord(request.args) || !Array.isArray(request.args.parameters)) throw new Error('Invalid parameter request');
         if (cpfGainResponse !== 'reject' && cpfGainResponse !== 'malformed') for (const parameter of request.args.parameters) {
           if (!isRecord(parameter) || typeof parameter.name !== 'string' || !isRecord(parameter.value) || parameter.value.type !== 3 || typeof parameter.value.double_value !== 'number') throw new Error('Invalid double parameter');

@@ -64,7 +64,7 @@ export function CpfGainsDialog({ vehicleIds, vehicles, onClose, onReadback }: Pr
     sending.current = true; setSaving(true); setError(null); setOutcomes({});
     try {
       const generation = configs[targetIds[0]].generation;
-      const results = await sendCpfAction(generation, 'gains', targetIds.map(vehicleId => ({ vehicleId, sections: [] })), [], patch);
+      const results = await sendCpfAction(generation, 'gains', targetIds.map(vehicleId => ({ vehicleId, sections: [] })), { gains: patch });
       const reported: Record<string, { message: string; success: boolean }> = {};
       const refreshed: Record<string, CpfConfig> = {};
       await Promise.all(results.map(async result => {

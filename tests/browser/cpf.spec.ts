@@ -10,13 +10,19 @@ async function installFleet(page: Page, online = true) {
   let rejectVehicle: string | null = null;
   let generation = 'test';
   const gainValues = new Map(testVehicles.map(vehicle => [vehicle.id, [.01,.001,.01,1]]));
+  // Each vehicle's latched CPF fleet, as its CPF node publishes it.
+  const fleets = new Map(testVehicles.map(vehicle => [vehicle.id, { fleet: '', members: [] as string[], adjacency_matrix: [] as number[] }]));
+  let publishFleets = () => {};
   await page.routeWebSocket('ws://127.0.0.1:9090', socket => {
     const topics = new Set<string>();
     const publish = () => { for (const vehicle of online ? testVehicles : []) if (topics.has(`/${vehicle.id}/nav/filter/state`)) socket.send(JSON.stringify({ op: 'publish', topic: `/${vehicle.id}/nav/filter/state`, msg: vehicle.navigation })); };
+    publishFleets = () => { for (const [id, msg] of fleets) if (topics.has(`/${id}/cpf/fleet`)) socket.send(JSON.stringify({ op: 'publish', topic: `/${id}/cpf/fleet`, msg })); };
     socket.onMessage(raw => {
       const message = JSON.parse(raw.toString());
-      if (message.op === 'call_service') socket.send(JSON.stringify({ op: 'service_response', id: message.id, result: true, values: { topics: online ? testVehicles.map(v => `/${v.id}/nav/filter/state`) : [], types: online ? testVehicles.map(() => 'farol2_interfaces/msg/NavigationState') : [] } }));
-      if (message.op === 'subscribe') { topics.add(message.topic); publish(); }
+      if (message.op === 'call_service') socket.send(JSON.stringify({ op: 'service_response', id: message.id, result: true, values: online
+        ? { topics: [...testVehicles.map(v => `/${v.id}/nav/filter/state`), ...testVehicles.map(v => `/${v.id}/cpf/fleet`)], types: [...testVehicles.map(() => 'farol2_interfaces/msg/NavigationState'), ...testVehicles.map(() => 'farol2_cpf/msg/CpfFleet')] }
+        : { topics: [], types: [] } }));
+      if (message.op === 'subscribe') { topics.add(message.topic); publish(); publishFleets(); }
     });
     const timer = setInterval(publish, 1000);
     socket.onClose(() => clearInterval(timer));
@@ -30,10 +36,17 @@ async function installFleet(page: Page, online = true) {
       if (!isCpfRequest(body)) throw new Error('Invalid CPF request');
       actions.push(body);
       if (body.action === 'gains') for (const member of body.members) if (member.vehicleId !== rejectVehicle) { const current = gainValues.get(member.vehicleId)!; gainValues.set(member.vehicleId, cpfGainKeys.map((key,index) => body.gains?.[key] ?? current[index])); }
-      await route.fulfill({ json: { results: body.members.map(m => ({ vehicleId: m.vehicleId, success: m.vehicleId !== rejectVehicle, message: m.vehicleId === rejectVehicle ? 'Path service rejected' : 'Acknowledged' })) } }); return;
+      const fleet = body.fleet;
+      if (fleet && body.members.every(m => m.vehicleId !== rejectVehicle)) {
+        for (const id of fleet.leave) fleets.set(id, { fleet: '', members: [], adjacency_matrix: [] });
+        for (const member of body.members) fleets.set(member.vehicleId, { fleet: fleet.name, members: body.members.map(m => m.vehicleId), adjacency_matrix: fleet.topology });
+        publishFleets();
+      }
+      await route.fulfill({ json: { results: [...body.members.map(m => ({ vehicleId: m.vehicleId, success: m.vehicleId !== rejectVehicle, message: m.vehicleId === rejectVehicle ? 'Path service rejected' : 'Acknowledged' })),
+        ...(fleet?.leave ?? []).map(vehicleId => ({ vehicleId, success: true, message: 'Left the fleet' }))] } }); return;
     }
     const id = new URL(route.request().url()).searchParams.get('vehicle');
-    await route.fulfill({ json: { generation, parameters: { values: [{ type: 2, integer_value: testVehicles.findIndex(v => v.id === id) }, { type: 7, integer_array_value: [0,1,1,1,0,1,1,1,0] }, ...(gainValues.get(id ?? '') ?? [.01,.001,.01,1]).map(double_value => ({ type: 3, double_value }))] }, status: status() } });
+    await route.fulfill({ json: { generation, parameters: { values: (gainValues.get(id ?? '') ?? [.01,.001,.01,1]).map(double_value => ({ type: 3, double_value })) }, status: status() } });
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'CPF', exact: true }).click();
@@ -224,7 +237,7 @@ test('dragging and keyboard reordering changes lanes, never vehicle identities o
   expect((await savedFleet(page)).reference).toEqual(original.reference);
   await expect(panel.getByRole('button', { name: 'Start fleet', exact: false })).toBeDisabled(); expect(actions).toHaveLength(1);
   await panel.getByLabel('Controls for medusa01', { exact: true }).click();
-  await expect(row('medusa01')).toContainText('CPF ID 0');
+  await expect(row('medusa01')).toContainText('In fleet fleet1');
   await panel.getByLabel('Controls for medusa01', { exact: true }).click();
   await panel.getByRole('button', { name: 'Reorder medusa01', exact: true }).focus(); await page.keyboard.press('ArrowUp');
   await expect.poll(async () => (await savedFleet(page)).vehicleIds).toEqual(['medusa02','medusa01','medusa03']);
@@ -233,7 +246,7 @@ test('dragging and keyboard reordering changes lanes, never vehicle identities o
   await panel.getByRole('button', { name: 'Upload fleet', exact: false }).click();
   await expect(panel).toContainText('Fleet uploaded · Ready to start');
   expect(actions[1].members.map(m => m.vehicleId)).toEqual(['medusa02','medusa01','medusa03']);
-  expect(actions[1].topology).toEqual(actions[0].topology);
+  expect(actions[1].fleet).toEqual(actions[0].fleet);
   expect(actions.map(action => action.action)).toEqual(['upload','upload']);
   const before = actions[0].members.find(m => m.vehicleId === 'medusa01')!.sections[0].start;
   const after = actions[1].members.find(m => m.vehicleId === 'medusa01')!.sections[0].start;
@@ -241,6 +254,32 @@ test('dragging and keyboard reordering changes lanes, never vehicle identities o
   await page.screenshot({ path: '/tmp/polar-cpf-reordered.png' });
   await page.reload(); await page.getByRole('button', { name: 'CPF', exact: true }).click();
   expect((await savedFleet(page)).vehicleIds).toEqual(['medusa02','medusa01','medusa03']);
+});
+
+test('the fleet name is suggested and editable, stays when vehicles are removed, and removed vehicles leave', async ({ page }) => {
+  const { panel, actions } = await installFleet(page); await selectThree(page);
+  const name = panel.getByLabel('Fleet name', { exact: true });
+  await expect(name).toHaveValue('fleet1');
+  await name.fill('medusas');
+  await panel.getByRole('button', { name: 'Upload fleet', exact: false }).click();
+  await expect(panel).toContainText('Fleet uploaded · Ready to start');
+  expect(actions[0].fleet).toEqual({ name: 'medusas', topology: [0,1,1,1,0,1,1,1,0], leave: [] });
+  await expect(panel.locator('.cpf-fleet-tag', { hasText: 'medusas' })).toHaveCount(3);
+  await panel.getByRole('checkbox', { name: 'medusa03', exact: true }).uncheck();
+  await expect(name).toHaveValue('medusas');
+  await panel.getByRole('button', { name: 'Upload fleet', exact: false }).click();
+  await expect.poll(() => actions.length).toBe(2);
+  expect(actions[1].members.map(m => m.vehicleId)).toEqual(['medusa01', 'medusa02']);
+  expect(actions[1].fleet).toEqual({ name: 'medusas', topology: [0,1,1,0], leave: ['medusa03'] });
+  await expect(panel.locator('.cpf-fleet-tag', { hasText: 'medusas' })).toHaveCount(2);
+  await page.reload(); await page.getByRole('button', { name: 'CPF', exact: true }).click();
+  await expect(name).toHaveValue('medusas'); // Suggested from the vehicles' own fleet after a reload.
+  await panel.locator('.cpf-advanced > summary').click();
+  const link = panel.getByRole('checkbox', { name: 'medusa01 uses medusa02', exact: true });
+  await expect(link).toBeChecked(); await link.uncheck();
+  await panel.getByRole('button', { name: 'Apply topology', exact: true }).click();
+  await expect.poll(() => actions.length).toBe(3);
+  expect(actions[2]).toMatchObject({ action: 'fleet', fleet: { name: 'medusas', topology: [0,0,1,0], leave: [] } });
 });
 
 test('Escape cancels a vehicle drag instead of closing CPF or changing the mission', async ({ page }) => {

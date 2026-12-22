@@ -26,10 +26,11 @@ Two components connect to rosbridge:
 | `/<vehicle>/inner_loop/ref/{depth,altitude}` | `std_msgs/msg/Float32` | Browser, Server | Reference values |
 | `/<vehicle>/planning/vertical_status` | `farol2_planning/msg/VerticalManagerStatus` | Browser | Dive / Surface state |
 | `/<vehicle>/mission_status` | `std_msgs/msg/Int8` | Server | Mission mode: 0 idle, 4 waypoint, 6 path following |
+| `/<vehicle>/cpf/fleet` | `farol2_cpf/msg/CpfFleet` | Browser | The vehicle's CPF fleet: name, members, topology |
 | `/<vehicle>/path_following/debug` | `farol2_path_following/msg/PFDebug` | Server | Path-following plots |
 | `/simulation/stats` | `diagnostic_msgs/msg/DiagnosticArray` | Browser | SIM readout (optional) |
 
-Subscriptions request at most 10 Hz with a queue of 1 (1 Hz for `/simulation/stats`). `mission_status` is not throttled, so mode changes are never missed.
+Subscriptions request at most 10 Hz with a queue of 1 (1 Hz for `/simulation/stats`). `mission_status` and `cpf/fleet` are not throttled, so changes are never missed. `cpf/fleet` is latched, so Polar gets each vehicle's fleet as soon as it subscribes.
 
 ## Published topics
 
@@ -55,10 +56,10 @@ Subscriptions request at most 10 Hz with a queue of 1 (1 Hz for `/simulation/sta
 | `ResetPath` | `farol2_planning/srv/ResetPath` | Server | CPF / Survey upload |
 | `SpawnLinePath`, `SpawnArc2DPath` | `farol2_planning/srv/SpawnLine`, `SpawnArc2D` | Server | CPF / Survey upload |
 | `SetConstVdVehicle` | `farol2_planning/srv/SetConstSpeed` | Server | CPF / Survey upload |
-| `cooperative/Start`, `cooperative/Stop` | `std_srvs/srv/Trigger` | Server | CPF start/stop |
-| `cooperative/ChangeTopology` | `farol2_cpf/srv/ChangeTopology` | Server | CPF topology |
-| `cooperative/cpf/get_parameters` | `rcl_interfaces/srv/GetParameters` | Server | Read CPF configuration and gains |
-| `cooperative/cpf/set_parameters_atomically` | `rcl_interfaces/srv/SetParametersAtomically` | Server | Tune CPF |
+| `cpf/SetFleet` | `farol2_cpf/srv/SetFleet` | Server | Put the vehicle in a fleet, change the fleet's topology, or leave (empty name) |
+| `cpf/Start`, `cpf/Stop` | `std_srvs/srv/Trigger` | Server | CPF start/stop |
+| `cpf/get_parameters` | `rcl_interfaces/srv/GetParameters` | Server | Read CPF gains |
+| `cpf/set_parameters_atomically` | `rcl_interfaces/srv/SetParametersAtomically` | Server | Tune CPF |
 
 Service calls time out after 5 s.
 

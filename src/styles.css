@@ -579,6 +579,10 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .cpf-outcome { color: #a5e2c6; font-size: 10px; margin: 7px 0 0 20px; }.cpf-outcome span { color: #f1c979; }.cpf-outcome.is-error { color: #f1c979; }
 .cpf-tool .cpf-error { color: #f1c979; font-size: 11px; margin: 14px 0 0; }
 .cpf-advanced { margin-top: 17px; }.cpf-advanced > summary { cursor: pointer; color: #8c9fa8; font-size: 11px; }.cpf-advanced > button { margin-top: 12px; font-size: 10px; }.cpf-advanced p { font-size: 10px; }
+.cpf-fleet-name { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; color: #9aabb2; font-size: 10px; }
+.cpf-fleet-name input { background: #1b2b32; border: 1px solid #40565f; border-radius: 4px; padding: 7px 9px; color: #d3e0e5; font: 12px 'IBM Plex Mono', monospace; }
+.cpf-fleet-tag { flex-shrink: 0; padding: 0 6px; border: 1px solid #3c5a52; border-radius: 9px; color: #85bba7; font-size: 10px; white-space: nowrap; }
+.cpf-topology { border-collapse: collapse; font-size: 10px; }.cpf-topology th { max-width: 72px; padding: 3px 6px; overflow: hidden; color: #9aabb2; font-weight: 400; text-align: left; text-overflow: ellipsis; white-space: nowrap; }.cpf-topology thead th { text-align: center; }.cpf-topology td { padding: 3px 6px; text-align: center; }
 .cpf-matrix { overflow: auto; margin: 12px 0; }.cpf-matrix > div { display: flex; gap: 10px; align-items: center; white-space: nowrap; font-size: 10px; }.cpf-matrix label { display: inline-flex; gap: 3px; align-items: center; }
 .cpf-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }.cpf-actions button { font-size: 10px; }
 .cpf-footer { flex-shrink: 0; padding: 12px 18px; border-top: 1px solid #40565f; background: #192a31; }

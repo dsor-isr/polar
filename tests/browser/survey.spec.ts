@@ -54,7 +54,7 @@ async function installSurvey(page: Page, online = true) {
     } else {
       const id = new URL(route.request().url()).searchParams.get('vehicle')!;
       configReads.push(id);
-      await route.fulfill({ json: { generation, parameters: { values: [{ type: 2, integer_value: testVehicles.findIndex(vehicle => vehicle.id === id) }, { type: 7, integer_array_value: [0, 1, 1, 1, 0, 1, 1, 1, 0] }, ...(gains.get(id) ?? [.01, .001, .01, 1]).map(double_value => ({ type: 3, double_value }))] }, status: status() } });
+      await route.fulfill({ json: { generation, parameters: { values: (gains.get(id) ?? [.01, .001, .01, 1]).map(double_value => ({ type: 3, double_value })) }, status: status() } });
     }
   });
   await page.goto('/');
@@ -158,11 +158,14 @@ test('one design generates reordered fleet lanes, launches PF then CPF and expos
   expect(actions[2].action).toBe('gains'); expect(actions[2].gains).toEqual({ k_epsilon: .02 });
   await page.keyboard.press('Escape'); await expect(panel).toBeVisible();
   await panel.locator('.survey-advanced > summary').click();
-  await expect(panel.getByRole('checkbox', { name: 'ID 0 uses ID 1', exact: true })).toBeChecked();
-  await panel.getByRole('checkbox', { name: 'ID 0 uses ID 1', exact: true }).uncheck();
-  await panel.getByRole('button', { name: 'Apply topology to fleet', exact: true }).click();
+  // Rows and columns are the vehicles in lane order, named rather than numbered.
+  const link = panel.getByRole('checkbox', { name: `${before[2]} uses ${before[0]}`, exact: true });
+  await expect(link).toBeChecked(); await link.uncheck();
+  await panel.getByRole('button', { name: 'Apply topology', exact: true }).click();
   await expect.poll(() => actions.length).toBe(4);
-  expect(actions[3].action).toBe('topology'); expect(actions[3].topology?.[1]).toBe(0);
+  expect(actions[3].action).toBe('fleet'); expect(actions[3].fleet).toEqual({ name: 'fleet1', topology: [0, 0, 1, 1, 0, 1, 1, 1, 0], leave: [] });
+  await expect(panel).toContainText('Survey start acknowledged'); // Still running after a topology change.
+  expect(actions[0].fleet).toEqual({ name: 'fleet1', topology: [0, 1, 1, 1, 0, 1, 1, 1, 0], leave: [] });
 });
 
 test('partial uploads and changed ROS sources cannot start a survey; reloading JSON requires a fresh upload', async ({ page }) => {

@@ -3,10 +3,11 @@ import type { PointerEvent } from 'react';
 import type { CpfAction } from '../../shared/cpf';
 import { missionStatusName } from '../../shared/pathFollowing';
 import type { CpfConfig } from './cpfClient';
+import type { CpfFleetState } from './cpfFleet';
 
 export type CpfOutcome = { text: string; detail: string; failed: boolean };
 type Props = {
-  vehicles: { id: string; name: string; color: string }[]; vehicleIds: string[]; spacingM: number; disabled: boolean; uploadDisabled: boolean;
+  vehicles: { id: string; name: string; color: string; cpfFleet?: CpfFleetState | null }[]; vehicleIds: string[]; spacingM: number; disabled: boolean; uploadDisabled: boolean;
   configs: Record<string, CpfConfig>; outcomes: Record<string, CpfOutcome>; changed: (id: string) => boolean;
   onSelect: (id: string, checked: boolean) => void; onReorder: (ids: string[]) => void; onAction: (action: CpfAction, id: string) => void;
   cooperative?: boolean;
@@ -90,8 +91,8 @@ export function CpfVehicleList({ vehicles, vehicleIds, spacingM, disabled, uploa
               if (next !== vehicleIds) focusAfterMove.current = vehicle.id;
             }
           }}>⠿</button> : <span className="cpf-reorder-placeholder" />}
-            <label><input type="checkbox" disabled={disabled} checked={index >= 0} onChange={event => onSelect(vehicle.id, event.target.checked)} /><i style={{ background: vehicle.color }} />{vehicle.name}</label>{index >= 0 && <><span className="cpf-lane">{Math.abs(offset) < .001 ? 'Centre' : `${Math.abs(offset).toFixed(1)} m ${offset > 0 ? 'left' : 'right'}`}</span><details className="cpf-vehicle-menu"><summary aria-label={`Controls for ${vehicle.id}`}>⋯</summary><div><small>Individual controls</small>{([['upload', 'Upload path'], ['start-pf', 'Start PF'], ['start-cpf', 'Start CPF'], ['stop-cpf', 'Stop CPF'], [cooperative ? 'stop-mission' : 'stop-pf', 'Stop vehicle']] as const).filter(([action]) => cooperative || (action !== 'start-cpf' && action !== 'stop-cpf')).map(([action, label]) => <button key={action} aria-label={`${label} for ${vehicle.id}`} disabled={disabled || (action === 'upload' && uploadDisabled)} onClick={() => onAction(action, vehicle.id)}>{label}</button>)}
-              <small>{cooperative ? configs[vehicle.id] ? `CPF ID ${configs[vehicle.id].id} · Last read: ${missionStatusName(configs[vehicle.id].mission)}` : 'Configuration will be read on upload.' : 'Single vehicle · PF controls'}</small>
+            <label><input type="checkbox" disabled={disabled} checked={index >= 0} onChange={event => onSelect(vehicle.id, event.target.checked)} /><i style={{ background: vehicle.color }} />{vehicle.name}</label>{cooperative && vehicle.cpfFleet?.name && <span className="cpf-fleet-tag" title={`In CPF fleet ${vehicle.cpfFleet.name}`}>{vehicle.cpfFleet.name}</span>}{index >= 0 && <><span className="cpf-lane">{Math.abs(offset) < .001 ? 'Centre' : `${Math.abs(offset).toFixed(1)} m ${offset > 0 ? 'left' : 'right'}`}</span><details className="cpf-vehicle-menu"><summary aria-label={`Controls for ${vehicle.id}`}>⋯</summary><div><small>Individual controls</small>{([['upload', 'Upload path'], ['start-pf', 'Start PF'], ['start-cpf', 'Start CPF'], ['stop-cpf', 'Stop CPF'], [cooperative ? 'stop-mission' : 'stop-pf', 'Stop vehicle']] as const).filter(([action]) => cooperative || (action !== 'start-cpf' && action !== 'stop-cpf')).map(([action, label]) => <button key={action} aria-label={`${label} for ${vehicle.id}`} disabled={disabled || (action === 'upload' && uploadDisabled)} onClick={() => onAction(action, vehicle.id)}>{label}</button>)}
+              <small>{cooperative ? `${vehicle.cpfFleet ? vehicle.cpfFleet.name ? `In fleet ${vehicle.cpfFleet.name}` : 'In no fleet' : 'Fleet unknown'}${configs[vehicle.id] ? ` · Last read: ${missionStatusName(configs[vehicle.id].mission)}` : ''}` : 'Single vehicle · PF controls'}</small>
               {outcome?.detail && <small>{outcome.detail}</small>}</div></details></>}</div>
           {index >= 0 && outcome && <div className={`cpf-outcome${outcome.failed ? ' is-error' : ''}`} role="status" title={outcome.detail}>{outcome.failed ? '!' : '✓'} {outcome.text}{changed(vehicle.id) && <span> · Plan changed</span>}</div>}
         </div>;

@@ -90,10 +90,13 @@ Click **CPF** to plan one reference path that is automatically offset for each s
 
 1. Pick a preset or saved route, then set its size, heading, speed and vehicle **spacing**.
 2. Select vehicles and drag them to reorder lanes. **Place at vehicles** moves the reference to the fleet.
-3. **Upload fleet** sends each vehicle its path. Vehicles must be Idle or in Waypoint mode.
-4. **Start fleet** starts path following on every vehicle, then CPF. **Stop fleet** stops both.
+3. Check the **Fleet name**. Polar suggests the fleet the selected vehicles are already in, or the first free `fleet1`, `fleet2`, …; you can type your own, such as `medusas`.
+4. **Upload fleet** puts the selected vehicles in that fleet and sends each one its path. Vehicles must be Idle or in Waypoint mode.
+5. **Start fleet** starts path following on every vehicle, then CPF. **Stop fleet** stops both; the vehicles stay in their fleet.
 
-**Tune CPF** edits the coordination gains live. Topology editing and per-vehicle start/stop are under the advanced section. **Save JSON** / **Load JSON** keep a fleet plan as a file.
+Each vehicle's row shows its fleet. On upload, vehicles that were in the fleet but are no longer selected leave it, and so does the rest of any other fleet a selected vehicle came from. A fleet can't change while its mission runs: stop it first.
+
+**Tune CPF** edits the coordination gains live. The advanced section has the topology table: each vehicle uses the progress of the vehicles checked in its row, all of them by default. **Apply topology** sends it, also mid-mission. Per-vehicle start/stop is there too. **Save JSON** / **Load JSON** keep a fleet plan as a file, without the fleet name or topology.
 
 ### Survey (single vehicle or fleet)
 

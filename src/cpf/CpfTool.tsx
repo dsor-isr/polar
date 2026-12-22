@@ -3,24 +3,25 @@ import { changePreset, missionStats, PRESETS } from '../missions/missions';
 import type { Mission, Preset } from '../missions/missions';
 import { downloadMission, missionDocument } from '../missions/missionFiles';
 import { MissionMap } from '../missions/MissionMap';
-import { usePathPlanner } from '../missions/usePathPlanner';
+import { FLEET_STARTED, usePathPlanner } from '../missions/usePathPlanner';
 import { vehicleColor } from '../vehicles/vehicles';
 import type { Vehicle } from '../vehicles/vehicles';
 import { cpfPresets } from './cpfPlan';
 import { CpfGainsDialog } from './CpfGainsDialog';
 import { CpfVehicleList } from './CpfVehicleList';
+import { CpfTopologyEditor } from './CpfTopologyEditor';
 import { PlannerNumberField as NumberField } from '../missions/PlannerNumberField';
 
 type Props = { map: Map; active: boolean; vehicles: Vehicle[]; missions: Mission[]; onClose: () => void; hidePaths?: boolean; invalidateUploads?: boolean };
 export function CpfTool({ map, active, vehicles, missions, onClose, hidePaths, invalidateUploads }: Props) {
-  const { plan, setPlan, configs, matrix, setMatrix, outcomes, uploaded, busy, progress, error, setError,
+  const { plan, setPlan, configs, matrix, setMatrix, fleetNameDraft, setFleetName, suggestedFleetName, outcomes, uploaded, busy, progress, error, setError,
     tuning, setTuning, fileMessage, setFileMessage, fileInput, updateConfigs, panelRef, panelDrag, selected,
     signature, fleet, generated, colors, allUploaded, uploadCount, edit, patch, selectVehicle,
-    positionAtVehicles, fitFleet, run, refreshConfiguration, importFile } = usePathPlanner({ map, active, vehicles, onClose, invalidateUploads });
+    positionAtVehicles, fitFleet, run, importFile } = usePathPlanner({ map, active, vehicles, onClose, invalidateUploads });
   if (!plan) return null;
   const reference = plan.reference;
   const roster = [...vehicles, ...selected.filter(id => !vehicles.some(v => v.id === id)).map(id => ({ id, name: id, color: vehicleColor(id) }))];
-  const n = Math.sqrt(matrix.length);
+  const name = (id: string) => roster.find(v => v.id === id)?.name ?? id;
   const stats = generated[0] ? missionStats(generated[0]) : null;
   return <>
     {!hidePaths && <MissionMap map={map} label="CPF fleet paths" missions={generated.length ? generated : [reference]} selectedId={null} editingMission={reference} colors={generated.length ? colors : { [reference.id]: '#91a7ad' }} active={active && !busy} movePoints={false} drawing={false} drawingAnchor={null} preview={[]} onSelect={() => {}} onChange={edit} onError={setError} />}
@@ -61,13 +62,16 @@ export function CpfTool({ map, active, vehicles, missions, onClose, hidePaths, i
           changed={id => !!uploaded[id] && uploaded[id].signature !== signature} onSelect={selectVehicle}
           onReorder={vehicleIds => { if (!busy) setPlan(current => current ? { ...current, vehicleIds } : current); }}
           onAction={(action, id) => { void run(action, [id], true); }} />
-        <details className="cpf-advanced"><summary>Topology & configuration</summary><button disabled={busy || selected.length < 2} onClick={() => { void refreshConfiguration(); }}>Read fleet configuration</button><p>Vehicles use their configured CPF fleet. Use Tune CPF to edit gains while the mission is running.</p>
-          {!!matrix.length && <><div className="cpf-matrix">{Array.from({ length: n }, (_, row) => <div key={row}><span>ID {row}</span>{Array.from({ length: n }, (_, col) => <label key={col}><input type="checkbox" aria-label={`ID ${row} uses ID ${col}`} disabled={busy || row === col} checked={matrix[row * n + col] === 1} onChange={event => setMatrix(values => values.map((x, i) => i === row * n + col ? Number(event.target.checked) : x))} />{col}</label>)}</div>)}</div><p>Rows receive from columns.</p><button disabled={busy || selected.length < 2} onClick={() => { void run('topology'); }}>Apply topology to fleet</button>{selected.map(id => configs[id] && <p key={id}>{id}: kε {configs[id].gains[0]}, c₀ {configs[id].gains[1]}, c₁ {configs[id].gains[2]}, α {configs[id].gains[3]}</p>)}</>}
+        <label className="cpf-fleet-name">Fleet name<input maxLength={64} spellCheck={false} disabled={busy} value={fleetNameDraft ?? suggestedFleetName} placeholder={suggestedFleetName} onChange={event => setFleetName(event.target.value)} /></label>
+        <p className="cpf-design-hint">Upload fleet puts the selected vehicles in this fleet. Vehicles taken out of it leave.</p>
+        <details className="cpf-advanced"><summary>Topology & configuration</summary>
+          {selected.length >= 2 ? <><CpfTopologyEditor members={selected} matrix={matrix} name={name} disabled={busy} onChange={next => setMatrix(() => next)} /><p>Each vehicle uses the progress of the vehicles checked in its row. Upload fleet sends this topology; Apply topology changes it, also during a mission.</p><button disabled={busy} onClick={() => { void run('fleet'); }}>Apply topology</button></> : <p>Select at least two vehicles to edit their topology.</p>}
+          <p>Use Tune CPF to edit gains while the mission is running.</p>
           <div className="cpf-actions"><button disabled={busy || !selected.length} onClick={() => { void run('start-pf'); }}>Start PF only</button><button disabled={busy || !selected.length} onClick={() => { void run('start-cpf'); }}>Start CPF only</button><button disabled={busy || !selected.length} onClick={() => { void run('stop-cpf'); }}>Stop CPF only</button></div>
         </details>
         {fleet.error && <p className="cpf-error" role="alert">{fleet.error}</p>}{error && <p className="cpf-error" role="alert">{error}</p>}
       </div>
-      <footer className="cpf-footer"><div className="cpf-plan-status" role="status">{progress ?? (selected.length < 2 ? 'Select at least two vehicles to build the fleet.' : fleet.error ? 'Adjust the mission before uploading.' : allUploaded && selected.every(id => outcomes[id]?.text === 'PF + CPF start acknowledged') ? 'Fleet start acknowledged' : allUploaded ? 'Fleet uploaded · Ready to start' : uploadCount ? `${uploadCount} of ${selected.length} paths uploaded` : `${selected.length} paths generated${stats ? ` · ≈${Math.ceil(stats.seconds)} s` : ''}`)}</div>
+      <footer className="cpf-footer"><div className="cpf-plan-status" role="status">{progress ?? (selected.length < 2 ? 'Select at least two vehicles to build the fleet.' : fleet.error ? 'Adjust the mission before uploading.' : allUploaded && selected.every(id => outcomes[id]?.text.startsWith(FLEET_STARTED)) ? 'Fleet start acknowledged' : allUploaded ? 'Fleet uploaded · Ready to start' : uploadCount ? `${uploadCount} of ${selected.length} paths uploaded` : `${selected.length} paths generated${stats ? ` · ≈${Math.ceil(stats.seconds)} s` : ''}`)}</div>
         <div className="cpf-primary-actions"><button className="cpf-upload" disabled={busy || selected.length < 2 || !!fleet.error} onClick={() => { void run('upload'); }}>↑ Upload fleet</button><button className="cpf-start" disabled={busy || !allUploaded || !!fleet.error} onClick={() => { void run('start-mission'); }}>▶ Start fleet</button></div>
         <div className="cpf-footer-bottom"><button disabled={busy || !selected.length} onClick={() => { void run('stop-mission'); }}>■ Stop fleet</button><button className="cpf-tune" disabled={busy || !selected.length} onClick={() => setTuning(true)}>⚙ Tune CPF</button><small>Start runs PF, then CPF.</small></div>
       </footer>

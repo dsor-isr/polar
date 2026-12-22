@@ -141,7 +141,7 @@ export function useRosVehicles(url: string, connectionAttempt: number, trailPoin
         if (nextStatus !== 'connected') {
           setSimulationStats(null);
           for (const [id, trail] of histories) histories.set(id, { ...trail, pendingBreak: true });
-          setVehicles((current) => current.map((vehicle) => ({ ...vehicle, isDiscovered: false, references: {}, innerLoopStatus: null, verticalStatus: null })));
+          setVehicles((current) => current.map((vehicle) => ({ ...vehicle, isDiscovered: false, references: {}, innerLoopStatus: null, verticalStatus: null, cpfFleet: null })));
         }
       },
       onWarning: setWarning,
@@ -149,6 +149,13 @@ export function useRosVehicles(url: string, connectionAttempt: number, trailPoin
       onVerticalDiscovery: (topics) => {
         const ids = new Set(topics.map(({ id }) => id));
         setVehicles((current) => current.map((vehicle) => ids.has(vehicle.id) ? vehicle : { ...vehicle, verticalStatus: null }));
+      },
+      onCpfFleetDiscovery: (topics) => {
+        const ids = new Set(topics.map(({ id }) => id));
+        setVehicles((current) => current.map((vehicle) => ids.has(vehicle.id) ? vehicle : { ...vehicle, cpfFleet: null }));
+      },
+      onCpfFleet: (id, cpfFleet) => {
+        setVehicles((current) => current.map((vehicle) => vehicle.id === id && vehicle.isDiscovered ? { ...vehicle, cpfFleet } : vehicle));
       },
       onVerticalStatus: (id, verticalStatus) => {
         const sample = verticalStatus ? { status: verticalStatus, receivedAtMs: Date.now() } : null;
@@ -166,7 +173,7 @@ export function useRosVehicles(url: string, connectionAttempt: number, trailPoin
           const next = current.map((vehicle) => ({ ...vehicle, isDiscovered: ids.has(vehicle.id) }));
           for (const { id } of topics) {
             if (!dismissed.has(id) && !next.some((vehicle) => vehicle.id === id)) {
-              next.push({ id, name: id, color: vehicleColor(id), navigation: null, lastReceivedAtMs: null, isDiscovered: true, trail: histories.get(id)!, references: {}, innerLoopStatus: null, verticalStatus: null });
+              next.push({ id, name: id, color: vehicleColor(id), navigation: null, lastReceivedAtMs: null, isDiscovered: true, trail: histories.get(id)!, references: {}, innerLoopStatus: null, verticalStatus: null, cpfFleet: null });
             }
           }
           return next;
@@ -212,7 +219,7 @@ export function useRosVehicles(url: string, connectionAttempt: number, trailPoin
         setNow(receivedAt);
         setVehicles((current) => {
           if (returning && !current.some((vehicle) => vehicle.id === id)) {
-            return [...current, { id, name: id, color: vehicleColor(id), navigation, lastReceivedAtMs: receivedAt, isDiscovered: true, trail, references: {}, innerLoopStatus: null, verticalStatus: null }];
+            return [...current, { id, name: id, color: vehicleColor(id), navigation, lastReceivedAtMs: receivedAt, isDiscovered: true, trail, references: {}, innerLoopStatus: null, verticalStatus: null, cpfFleet: null }];
           }
           return current.map((vehicle) => vehicle.id === id ? { ...vehicle, navigation, lastReceivedAtMs: receivedAt, isDiscovered: true, trail } : vehicle);
         });

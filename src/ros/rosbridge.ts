@@ -6,6 +6,8 @@ import { hasSimulationStatsTopic, parseSimulationStats, SIMULATION_STATS_TOPIC, 
 import type { SimulationStats } from './simulationStats';
 import { verticalStatusTopics, parseVerticalStatus, VERTICAL_STATUS_TYPE } from '../vehicles/vehicleVertical';
 import type { VerticalStatus, VerticalStatusTopic } from '../vehicles/vehicleVertical';
+import { cpfFleetTopics, parseCpfFleet, CPF_FLEET_TYPE } from '../cpf/cpfFleet';
+import type { CpfFleetState, CpfFleetTopic } from '../cpf/cpfFleet';
 
 // Some bridges emit bare NaN, which JSON.parse rejects. Match quoted strings
 // first so names, frame IDs, and escaped text are preserved verbatim.
@@ -69,6 +71,8 @@ type Callbacks = {
   onSimulationStats: (stats: SimulationStats | null) => void;
   onVerticalDiscovery: (topics: VerticalStatusTopic[]) => void;
   onVerticalStatus: (id: string, status: VerticalStatus | null) => void;
+  onCpfFleetDiscovery: (topics: CpfFleetTopic[]) => void;
+  onCpfFleet: (id: string, fleet: CpfFleetState | null) => void;
 };
 
 export type RosbridgeConnection = {
@@ -99,6 +103,7 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
   const subscriptions = new Map<string, string>();
   const innerLoopSubscriptions = new Map<string, InnerLoopTopic>();
   const verticalSubscriptions = new Map<string, string>();
+  const cpfFleetSubscriptions = new Map<string, string>();
   let simulationStatsSubscribed = false;
 
   const clearTimers = () => {
@@ -195,6 +200,21 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
           verticalSubscriptions.set(topic, id);
           send({ op: 'subscribe', id: `vertical:${topic}`, topic, type: VERTICAL_STATUS_TYPE, compression: 'none', throttle_rate: 100, queue_length: 1 });
         }
+        const fleetTopics = cpfFleetTopics(message.values, new Set(topics.map(({ id }) => id)));
+        callbacks.onCpfFleetDiscovery(fleetTopics);
+        const fleetVisible = new Set(fleetTopics.map(({ topic }) => topic));
+        for (const topic of cpfFleetSubscriptions.keys()) {
+          if (!fleetVisible.has(topic)) {
+            send({ op: 'unsubscribe', id: `cpf-fleet:${topic}`, topic });
+            cpfFleetSubscriptions.delete(topic);
+          }
+        }
+        for (const { id, topic } of fleetTopics) {
+          if (cpfFleetSubscriptions.has(topic)) continue;
+          cpfFleetSubscriptions.set(topic, id);
+          // The fleet state is latched: rosbridge delivers the current one on subscription.
+          send({ op: 'subscribe', id: `cpf-fleet:${topic}`, topic, type: CPF_FLEET_TYPE, compression: 'none', queue_length: 1 });
+        }
         const innerTopics = innerLoopTopics(message.values, topics);
         callbacks.onInnerLoopDiscovery(innerTopics);
         const innerVisible = new Map(innerTopics.map((topic) => [topic.topic, topic]));
@@ -235,6 +255,13 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
           else callbacks.onWarning('Ignored invalid simulation performance data.');
           return;
         }
+        const fleetId = cpfFleetSubscriptions.get(message.topic);
+        if (fleetId) {
+          const fleet = parseCpfFleet(message.msg);
+          if (fleet) callbacks.onCpfFleet(fleetId, fleet);
+          else callbacks.onWarning(`Ignored invalid CPF fleet state from ${fleetId}.`);
+          return;
+        }
         const innerTopic = innerLoopSubscriptions.get(message.topic);
         if (innerTopic) {
           if (innerTopic.kind === 'status') {
@@ -267,6 +294,12 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
         if (typeof message.id === 'string' && message.id.startsWith('nav:')) subscriptions.delete(message.id.slice(4));
         if (typeof message.id === 'string' && message.id.startsWith('inner:')) innerLoopSubscriptions.delete(message.id.slice(6));
         if (message.id === 'simulation-stats') { simulationStatsSubscribed = false; callbacks.onSimulationStats(null); }
+        if (typeof message.id === 'string' && message.id.startsWith('cpf-fleet:')) {
+          const topic = message.id.slice(10);
+          const id = cpfFleetSubscriptions.get(topic);
+          cpfFleetSubscriptions.delete(topic);
+          if (id) callbacks.onCpfFleet(id, null);
+        }
         if (typeof message.id === 'string' && message.id.startsWith('vertical:')) {
           const topic = message.id.slice(9);
           const id = verticalSubscriptions.get(topic);
@@ -285,6 +318,7 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
       subscriptions.clear();
       innerLoopSubscriptions.clear();
       verticalSubscriptions.clear();
+      cpfFleetSubscriptions.clear();
       simulationStatsSubscribed = false;
       publishers.clear();
       rejectServiceCalls();

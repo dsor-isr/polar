@@ -3,7 +3,7 @@ import type Map from 'ol/Map.js';
 import { CpfVehicleList } from '../cpf/CpfVehicleList';
 import { CpfGainsDialog } from '../cpf/CpfGainsDialog';
 import { PlannerNumberField } from '../missions/PlannerNumberField';
-import { usePathPlanner } from '../missions/usePathPlanner';
+import { FLEET_STARTED, usePathPlanner } from '../missions/usePathPlanner';
 import { downloadMission } from '../missions/missionFiles';
 import { missionStats } from '../missions/missions';
 import type { Mission } from '../missions/missions';
@@ -29,7 +29,7 @@ export function SurveyTool({ map, active, hidePaths, vehicles, missions, selecte
   const planner = usePathPlanner({ map, active, vehicles, onClose, positionKey: 'polar-survey-panel-position.v1', allowSingleVehicle: true,
     invalidateUploads: hidePaths, planState: { plan: library.plan, setPlan: library.setPlan }, onImportPlans: text => library.importPlans(text, fileMode.current === 'workspace') });
   const { plan, generated, busy, selected, signature, cooperative, fleet, uploaded, allUploaded } = planner;
-  useEffect(() => { planner.setMatrix([]); planner.setError(null); planner.setTuning(false); }, [plan?.reference.id]);
+  useEffect(() => { planner.resetFleet(); planner.setError(null); planner.setTuning(false); }, [plan?.reference.id]);
   const transformSelected = (kind: 'rotate' | 'mirror') => {
     if (!plan || busy) return;
     try { planner.setPlan(kind === 'rotate' ? rotateSurvey90(plan) : mirrorSurveyHorizontally(plan)); planner.setError(null); }
@@ -96,7 +96,7 @@ export function SurveyTool({ map, active, hidePaths, vehicles, missions, selecte
     return vehicle?.isDiscovered && vehicle.navigation && vehicle.lastReceivedAtMs !== null && Date.now() - vehicle.lastReceivedAtMs <= 5000
       && vehicle.navigation.utm_position.utm_zone === reference.zone && vehicle.navigation.utm_position.northp === reference.north;
   }).length;
-  const started = allUploaded && selected.every(id => planner.outcomes[id]?.text === (cooperative ? 'PF + CPF start acknowledged' : 'PF start acknowledged'));
+  const started = allUploaded && selected.every(id => cooperative ? planner.outcomes[id]?.text.startsWith(FLEET_STARTED) : planner.outcomes[id]?.text === 'PF start acknowledged');
   const status = planner.progress ?? (fleet.error ? 'Adjust the design or vehicle spacing.' : started ? 'Survey start acknowledged' : allUploaded ? 'Survey uploaded · Ready to start' : !selected.length ? 'Design a survey, then assign vehicles.' : `${planner.uploadCount} of ${selected.length} paths uploaded`);
   const readyToUpload = selected.length > 0 && liveCount === selected.length && !fleet.error;
   return <>
