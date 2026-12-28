@@ -8,6 +8,8 @@ import { missionStatusName } from '../../shared/pathFollowing';
 import { WindowResizeHandles } from '../windows/WindowResizeHandles';
 import { useWorkspaceWindow, windowPosition, windowRectFromLocal } from '../windows/WindowWorkspace';
 import type { Vehicle } from './vehicles';
+import { UnpauseDialog } from './UnpauseDialog';
+import type { PauseCommandResult } from './vehiclePause';
 
 type Props = {
   vehicle: Vehicle;
@@ -22,6 +24,8 @@ type Props = {
   onOpenSettings: () => void;
   onStop: () => void;
   canStop: boolean;
+  onPause: () => void;
+  onUnpause: () => Promise<PauseCommandResult>;
   onDive: () => void;
   surfaceAction: boolean;
   diveDisabledReason: string | null;
@@ -50,7 +54,7 @@ function VehicleCameraView({ expanded = false }: { expanded?: boolean }) {
   </section>;
 }
 
-export function VehicleTelemetry({ vehicle, onClose, status, now, pinned, zIndex, escapeEnabled, onFocus, onTogglePin, onOpenSettings, onStop, canStop, onDive, surfaceAction, diveDisabledReason }: Props) {
+export function VehicleTelemetry({ vehicle, onClose, status, now, pinned, zIndex, escapeEnabled, onFocus, onTogglePin, onOpenSettings, onStop, canStop, onPause, onUnpause, onDive, surfaceAction, diveDisabledReason }: Props) {
   const navigation = vehicle.navigation;
   const windowRef = useRef<HTMLElement>(null);
   const dragRef = useRef<{ pointerId: number; clientX: number; clientY: number; x: number; y: number } | null>(null);
@@ -65,7 +69,13 @@ export function VehicleTelemetry({ vehicle, onClose, status, now, pinned, zIndex
   const mission = usePathFollowingHistory(vehicle.id, false, !expanded || tab === 'navigation', true);
   const missionStatus = !mission.error && mission.data?.connection === 'connected' ? mission.data.missionStatus : null;
   const [cameraOpen, setCameraOpen] = useState(false);
-  const [previewNotice, setPreviewNotice] = useState<string | null>(null);
+  const [unpauseOpen, setUnpauseOpen] = useState(false);
+  const { pauseStatus } = vehicle;
+  const pauseAction = pauseStatus === 'paused' ? 'Unpause' : 'Pause';
+  const canPause = canStop && pauseStatus !== null;
+  const pauseTitle = !canStop ? 'ROS disconnected; pause unavailable' : pauseStatus === null ? 'This vehicle has no pause'
+    : pauseStatus === 'unpaused' ? 'Pause: bring the motors to zero; the mission is not stopped'
+      : pauseStatus === 'paused' ? 'Paused. Unpause: let the computer drive the motors' : 'Pause or unpause; current state unknown';
   const telemetryLive = status === 'Live';
   const connectionLabel = `Vehicle telemetry · ${status}`;
 
@@ -155,9 +165,9 @@ export function VehicleTelemetry({ vehicle, onClose, status, now, pinned, zIndex
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 5c2-2 4 2 6 0s4 2 6 0 4 2 6 0" />{surfaceAction ? <path d="M12 21V10m-4 4 4-4 4 4" /> : <path d="M12 9v12m-4-4 4 4 4-4" />}</svg>
           {expanded && <span>{surfaceAction ? 'Surface' : 'Dive'}</span>}
         </button>
-        <button type="button" className="telemetry-pause" aria-label="Pause vehicle" title="Pause vehicle · UI preview" onClick={() => setPreviewNotice('Pause · design preview only. No command sent.')}>
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9 8v8m6-8v8" strokeWidth="2.5" /></svg>
-          {expanded && <span>Pause</span>}
+        <button type="button" className="telemetry-pause" aria-label={`${pauseAction} vehicle`} disabled={!canPause} title={pauseTitle} onClick={() => { if (pauseStatus === 'unpaused') onPause(); else setUnpauseOpen(true); }}>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9" />{pauseStatus === 'paused' ? <path d="m10 8 6 4-6 4z" fill="currentColor" strokeLinejoin="round" /> : <path d="M9 8v8m6-8v8" strokeWidth="2.5" />}</svg>
+          {expanded && <span>{pauseAction}</span>}
         </button>
         <button type="button" className="telemetry-stop" aria-label="Stop vehicle" disabled={!canStop} title={canStop ? 'Stop vehicle: request idle' : 'ROS disconnected; idle request unavailable'} onClick={onStop}>
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m8 3-5 5v8l5 5h8l5-5V8l-5-5z" fill="currentColor" fillOpacity=".15" /><rect x="8" y="8" width="8" height="8" rx="1" fill="currentColor" stroke="none" /></svg>
@@ -176,11 +186,11 @@ export function VehicleTelemetry({ vehicle, onClose, status, now, pinned, zIndex
       {!expanded && <div className="telemetry-identity">
         <h2><span className="vehicle-color" style={{ background: vehicle.color }} />{vehicle.name}</h2>
       </div>}
-      {previewNotice && <div className="telemetry-preview-notice" role="status"><span>{previewNotice}</span><button type="button" aria-label="Dismiss control preview" onClick={() => setPreviewNotice(null)}>×</button></div>}
       {expanded && <div className="telemetry-tabs" role="group" aria-label="Telemetry views"><button type="button" aria-pressed={tab === 'inner-loops'} onClick={() => setTab('inner-loops')}>Inner loops</button><button type="button" aria-pressed={tab === 'path-following'} onClick={() => setTab('path-following')}>Path following</button><button type="button" aria-pressed={tab === 'navigation'} onClick={() => setTab('navigation')}>Navigation</button><button type="button" aria-pressed={tab === 'camera'} onClick={() => setTab('camera')}>Camera</button></div>}
       <div className={`telemetry-body${expanded ? ' telemetry-expanded-body' : ''}`}>
         {(!expanded || tab === 'navigation') && <div className="telemetry-content" tabIndex={0} aria-label="Navigation telemetry values">
           <div className="telemetry-mission-status"><span>Mission</span><strong aria-label="Vehicle mission status">{missionStatusName(missionStatus)}</strong></div>
+          {pauseStatus && <div className="telemetry-mission-status"><span>Motor control</span><strong aria-label="Vehicle pause status">{pauseStatus === 'paused' ? 'Paused' : pauseStatus === 'unpaused' ? 'Unpaused' : 'Unknown'}</strong></div>}
           {!expanded && cameraOpen && <VehicleCameraView />}
           {navigation ? <NavigationTelemetry navigation={navigation} lastReceivedAtMs={vehicle.lastReceivedAtMs} references={vehicle.references} innerLoopStatus={vehicle.innerLoopStatus} now={now} /> : <p className="vehicle-empty">Waiting for navigation data.</p>}
         </div>}
@@ -188,6 +198,8 @@ export function VehicleTelemetry({ vehicle, onClose, status, now, pinned, zIndex
         {expanded && tab === 'path-following' && <PathFollowingPanel vehicleId={vehicle.id} vehicleName={vehicle.name} />}
         {expanded && tab === 'camera' && <VehicleCameraView expanded />}
       </div>
+      {unpauseOpen && pauseStatus && <UnpauseDialog vehicleName={vehicle.name} pauseStatus={pauseStatus} missionStatus={missionStatus} connected={canStop}
+        onClose={() => setUnpauseOpen(false)} onPause={onPause} onUnpause={onUnpause} />}
       <WindowResizeHandles key={expanded ? 'expanded' : 'compact'} targetRef={windowRef} label={expanded ? 'expanded vehicle telemetry' : 'vehicle telemetry'}
         minWidth={expanded ? 640 : 370} minHeight={expanded ? 300 : 180}
         labels={expanded ? { se: 'Resize expanded vehicle telemetry' } : { s: 'Resize vehicle telemetry height' }}

@@ -8,6 +8,8 @@ import { verticalStatusTopics, parseVerticalStatus, VERTICAL_STATUS_TYPE } from 
 import type { VerticalStatus, VerticalStatusTopic } from '../vehicles/vehicleVertical';
 import { cpfFleetTopics, parseCpfFleet, CPF_FLEET_TYPE } from '../cpf/cpfFleet';
 import type { CpfFleetState, CpfFleetTopic } from '../cpf/cpfFleet';
+import { pauseTopics, parsePauseStatus, PAUSE_STATUS_TYPE } from '../vehicles/vehiclePause';
+import type { PauseStatus, PauseTopic } from '../vehicles/vehiclePause';
 
 // Some bridges emit bare NaN, which JSON.parse rejects. Match quoted strings
 // first so names, frame IDs, and escaped text are preserved verbatim.
@@ -73,12 +75,15 @@ type Callbacks = {
   onVerticalStatus: (id: string, status: VerticalStatus | null) => void;
   onCpfFleetDiscovery: (topics: CpfFleetTopic[]) => void;
   onCpfFleet: (id: string, fleet: CpfFleetState | null) => void;
+  onPauseDiscovery: (topics: PauseTopic[]) => void;
+  onPauseStatus: (id: string, status: PauseStatus) => void;
 };
 
 export type RosbridgeConnection = {
   disconnect: () => void;
   publishMission: (vehicleId: string, text: string) => void;
   publishStop: (vehicleId: string) => void;
+  publishPause: (vehicleId: string) => void;
   callService: (service: string, type: string, args: Record<string, number>) => Promise<unknown>;
 };
 
@@ -104,6 +109,7 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
   const innerLoopSubscriptions = new Map<string, InnerLoopTopic>();
   const verticalSubscriptions = new Map<string, string>();
   const cpfFleetSubscriptions = new Map<string, string>();
+  const pauseSubscriptions = new Map<string, string>();
   let simulationStatsSubscribed = false;
 
   const clearTimers = () => {
@@ -215,6 +221,25 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
           // The fleet state is latched: rosbridge delivers the current one on subscription.
           send({ op: 'subscribe', id: `cpf-fleet:${topic}`, topic, type: CPF_FLEET_TYPE, compression: 'none', queue_length: 1 });
         }
+        const pauseStatusTopics = pauseTopics(message.values, new Set(topics.map(({ id }) => id)));
+        callbacks.onPauseDiscovery(pauseStatusTopics);
+        const pauseVisible = new Set(pauseStatusTopics.map(({ topic }) => topic));
+        for (const topic of pauseSubscriptions.keys()) {
+          if (!pauseVisible.has(topic)) {
+            send({ op: 'unsubscribe', id: `pause:${topic}`, topic });
+            pauseSubscriptions.delete(topic);
+          }
+        }
+        for (const { id, topic } of pauseStatusTopics) {
+          if (pauseSubscriptions.has(topic)) continue;
+          pauseSubscriptions.set(topic, id);
+          send({ op: 'subscribe', id: `pause:${topic}`, topic, type: PAUSE_STATUS_TYPE, compression: 'none' });
+          // Advertise now: a message sent right after advertising can be lost, and a pause must not be.
+          if (!publishers.has(topic)) {
+            send({ op: 'advertise', topic, type: PAUSE_STATUS_TYPE, latch: false, queue_size: 1 });
+            publishers.add(topic);
+          }
+        }
         const innerTopics = innerLoopTopics(message.values, topics);
         callbacks.onInnerLoopDiscovery(innerTopics);
         const innerVisible = new Map(innerTopics.map((topic) => [topic.topic, topic]));
@@ -262,6 +287,13 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
           else callbacks.onWarning(`Ignored invalid CPF fleet state from ${fleetId}.`);
           return;
         }
+        const pauseId = pauseSubscriptions.get(message.topic);
+        if (pauseId) {
+          const status = parsePauseStatus(message.msg);
+          if (status) callbacks.onPauseStatus(pauseId, status);
+          else callbacks.onWarning(`Ignored invalid pause status from ${pauseId}.`);
+          return;
+        }
         const innerTopic = innerLoopSubscriptions.get(message.topic);
         if (innerTopic) {
           if (innerTopic.kind === 'status') {
@@ -294,6 +326,12 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
         if (typeof message.id === 'string' && message.id.startsWith('nav:')) subscriptions.delete(message.id.slice(4));
         if (typeof message.id === 'string' && message.id.startsWith('inner:')) innerLoopSubscriptions.delete(message.id.slice(6));
         if (message.id === 'simulation-stats') { simulationStatsSubscribed = false; callbacks.onSimulationStats(null); }
+        if (typeof message.id === 'string' && message.id.startsWith('pause:')) {
+          const topic = message.id.slice(6);
+          const id = pauseSubscriptions.get(topic);
+          pauseSubscriptions.delete(topic);
+          if (id) callbacks.onPauseStatus(id, 'unknown');
+        }
         if (typeof message.id === 'string' && message.id.startsWith('cpf-fleet:')) {
           const topic = message.id.slice(10);
           const id = cpfFleetSubscriptions.get(topic);
@@ -319,6 +357,7 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
       innerLoopSubscriptions.clear();
       verticalSubscriptions.clear();
       cpfFleetSubscriptions.clear();
+      pauseSubscriptions.clear();
       simulationStatsSubscribed = false;
       publishers.clear();
       rejectServiceCalls();
@@ -337,6 +376,11 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
         publishers.add(topic);
       }
       socket.send(JSON.stringify({ op: 'publish', id: `stop-${++sequence}`, topic, msg: { data: 0 }, latch: false }));
+    },
+    publishPause: (vehicleId) => {
+      const topic = `/${vehicleId}/pause_status`;
+      if (stopped || !socket || socket.readyState !== WebSocket.OPEN || !publishers.has(topic)) throw new Error('ROS is disconnected; pause was not sent.');
+      socket.send(JSON.stringify({ op: 'publish', id: `pause-${++sequence}`, topic, msg: { data: true }, latch: false }));
     },
     publishMission: (vehicleId, text) => {
       if (stopped || !socket || socket.readyState !== WebSocket.OPEN) throw new Error('ROS is disconnected; mission was not sent.');

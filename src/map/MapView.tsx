@@ -342,6 +342,7 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
             onFocus={() => focusTelemetry(vehicle.id)}
             onOpenSettings={() => setVehicleSettingsId(vehicle.id)}
             onStop={() => ros.stopVehicle(vehicle.id)} canStop={ros.status === 'connected'}
+            onPause={() => ros.pauseVehicle(vehicle.id)} onUnpause={() => ros.unpauseVehicle(vehicle.id)}
             surfaceAction={surfaceAction} diveDisabledReason={diveDisabledReason}
             onDive={() => { if (surfaceAction) void ros.requestVertical(vehicle.id, { kind: 'surface' }); else setDiveVehicleId(vehicle.id); }}
             onTogglePin={() => setTelemetryWindows((current) => current.map((entry) => entry.vehicleId === vehicle.id ? { ...entry, pinned: !entry.pinned } : entry))}

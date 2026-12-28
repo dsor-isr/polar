@@ -17,6 +17,7 @@ import { loadTrail, saveTrail } from '../trails/trailStorage';
 import type { SimulationStatsSample } from './simulationStats';
 import { diveUnavailableReason, verticalServiceRequest } from '../vehicles/vehicleVertical';
 import type { VerticalCommand, VerticalCommandResult } from '../vehicles/vehicleVertical';
+import type { PauseCommandResult } from '../vehicles/vehiclePause';
 
 export function useRosVehicles(url: string, connectionAttempt: number, trailPointLimit: number) {
   const limitRef = useRef(trailPointLimit);
@@ -141,7 +142,7 @@ export function useRosVehicles(url: string, connectionAttempt: number, trailPoin
         if (nextStatus !== 'connected') {
           setSimulationStats(null);
           for (const [id, trail] of histories) histories.set(id, { ...trail, pendingBreak: true });
-          setVehicles((current) => current.map((vehicle) => ({ ...vehicle, isDiscovered: false, references: {}, innerLoopStatus: null, verticalStatus: null, cpfFleet: null })));
+          setVehicles((current) => current.map((vehicle) => ({ ...vehicle, isDiscovered: false, references: {}, innerLoopStatus: null, verticalStatus: null, cpfFleet: null, pauseStatus: null })));
         }
       },
       onWarning: setWarning,
@@ -156,6 +157,13 @@ export function useRosVehicles(url: string, connectionAttempt: number, trailPoin
       },
       onCpfFleet: (id, cpfFleet) => {
         setVehicles((current) => current.map((vehicle) => vehicle.id === id && vehicle.isDiscovered ? { ...vehicle, cpfFleet } : vehicle));
+      },
+      onPauseDiscovery: (topics) => {
+        const ids = new Set(topics.map(({ id }) => id));
+        setVehicles((current) => current.map((vehicle) => ({ ...vehicle, pauseStatus: ids.has(vehicle.id) ? vehicle.pauseStatus ?? 'unknown' : null })));
+      },
+      onPauseStatus: (id, pauseStatus) => {
+        setVehicles((current) => current.map((vehicle) => vehicle.id === id && vehicle.isDiscovered ? { ...vehicle, pauseStatus } : vehicle));
       },
       onVerticalStatus: (id, verticalStatus) => {
         const sample = verticalStatus ? { status: verticalStatus, receivedAtMs: Date.now() } : null;
@@ -173,7 +181,7 @@ export function useRosVehicles(url: string, connectionAttempt: number, trailPoin
           const next = current.map((vehicle) => ({ ...vehicle, isDiscovered: ids.has(vehicle.id) }));
           for (const { id } of topics) {
             if (!dismissed.has(id) && !next.some((vehicle) => vehicle.id === id)) {
-              next.push({ id, name: id, color: vehicleColor(id), navigation: null, lastReceivedAtMs: null, isDiscovered: true, trail: histories.get(id)!, references: {}, innerLoopStatus: null, verticalStatus: null, cpfFleet: null });
+              next.push({ id, name: id, color: vehicleColor(id), navigation: null, lastReceivedAtMs: null, isDiscovered: true, trail: histories.get(id)!, references: {}, innerLoopStatus: null, verticalStatus: null, cpfFleet: null, pauseStatus: null });
             }
           }
           return next;
@@ -219,7 +227,7 @@ export function useRosVehicles(url: string, connectionAttempt: number, trailPoin
         setNow(receivedAt);
         setVehicles((current) => {
           if (returning && !current.some((vehicle) => vehicle.id === id)) {
-            return [...current, { id, name: id, color: vehicleColor(id), navigation, lastReceivedAtMs: receivedAt, isDiscovered: true, trail, references: {}, innerLoopStatus: null, verticalStatus: null, cpfFleet: null }];
+            return [...current, { id, name: id, color: vehicleColor(id), navigation, lastReceivedAtMs: receivedAt, isDiscovered: true, trail, references: {}, innerLoopStatus: null, verticalStatus: null, cpfFleet: null, pauseStatus: null }];
           }
           return current.map((vehicle) => vehicle.id === id ? { ...vehicle, navigation, lastReceivedAtMs: receivedAt, isDiscovered: true, trail } : vehicle);
         });
@@ -319,6 +327,40 @@ export function useRosVehicles(url: string, connectionAttempt: number, trailPoin
     }
   };
 
+  const pauseVehicle = (id: string) => {
+    try {
+      // Like stopping, pausing remains available with stale navigation and during other commands.
+      const connection = connectionRef.current;
+      if (!connection) throw new Error('ROS is disconnected; pause was not sent.');
+      connection.publishPause(id);
+      setCommandNotice({ text: `${id}: pause sent to rosbridge. Check that the RPM drops to zero. The mission is not stopped.`, error: false });
+    } catch (error) {
+      setCommandNotice({ text: `${id}: ${error instanceof Error ? error.message : 'Could not send the pause.'}`, error: true });
+    }
+  };
+
+  const unpauseVehicle = async (id: string): Promise<PauseCommandResult> => {
+    const generation = commandGenerationRef.current;
+    try {
+      const connection = connectionRef.current;
+      if (!connection) throw new Error('ROS is disconnected; unpause was not sent.');
+      setCommandNotice({ text: `${id}: requesting unpause…`, error: false });
+      const result = await connection.callService(`/${id}/unpause`, 'std_srvs/srv/Trigger', {});
+      if (generation !== commandGenerationRef.current) return { success: false, message: 'ROS endpoint changed; the outcome is unknown. It will not be retried.' };
+      if (!isRecord(result) || typeof result.success !== 'boolean' || typeof result.message !== 'string') throw new Error('Invalid unpause acknowledgement; the outcome is unknown.');
+      if (!result.success) throw new Error(result.message || 'The vehicle refused to unpause.');
+      // The driver also publishes the change, but that single message can be lost.
+      setVehicles((current) => current.map((vehicle) => vehicle.id === id && vehicle.pauseStatus ? { ...vehicle, pauseStatus: 'unpaused' } : vehicle));
+      const message = `${id}: unpaused. The computer can drive the motors.`;
+      setCommandNotice({ text: message, error: false });
+      return { success: true, message };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unpause failed.';
+      if (generation === commandGenerationRef.current) setCommandNotice({ text: `${id}: ${message}`, error: true });
+      return { success: false, message };
+    }
+  };
+
   const uploadMission = (mission: Mission) => {
     const id = mission.vehicleId;
     try {
@@ -347,7 +389,7 @@ export function useRosVehicles(url: string, connectionAttempt: number, trailPoin
     return removed;
   };
 
-  return { clearAll, requestVertical, verticalPending, stopVehicle, uploadMission, waypoints, goHere, commandPending, commandNotice, dismissCommandNotice: () => setCommandNotice(null), vehicles, status, warning, now, simulationStats, trailWarning, trailPointLimit,
+  return { clearAll, requestVertical, verticalPending, stopVehicle, pauseVehicle, unpauseVehicle, uploadMission, waypoints, goHere, commandPending, commandNotice, dismissCommandNotice: () => setCommandNotice(null), vehicles, status, warning, now, simulationStats, trailWarning, trailPointLimit,
     toggleTrail: (id: string) => controlsRef.current?.toggle(id),
     clearTrail: (id: string) => controlsRef.current?.clear(id) };
 }

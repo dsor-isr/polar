@@ -3,6 +3,7 @@ import type { Trail } from '../trails/trails';
 import type { InnerLoopReferences, InnerLoopStatus } from './innerLoopReferences';
 import type { VerticalStatusSample } from './vehicleVertical';
 import type { CpfFleetState } from '../cpf/cpfFleet';
+import type { PauseStatus } from './vehiclePause';
 
 export type Vehicle = {
   id: string;
@@ -17,6 +18,8 @@ export type Vehicle = {
   verticalStatus: VerticalStatusSample | null;
   // Latched from /<id>/cpf/fleet; null until received or when unavailable.
   cpfFleet: CpfFleetState | null;
+  // Null when the vehicle has no pause, as in simulation.
+  pauseStatus: PauseStatus | null;
 };
 
 export function vehicleStatus(vehicle: Vehicle, connected: boolean, now: number): string {

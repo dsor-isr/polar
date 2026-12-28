@@ -26,17 +26,19 @@ Two components connect to rosbridge:
 | `/<vehicle>/inner_loop/ref/{depth,altitude}` | `std_msgs/msg/Float32` | Browser, Server | Reference values |
 | `/<vehicle>/planning/vertical_status` | `farol2_planning/msg/VerticalManagerStatus` | Browser | Dive / Surface state |
 | `/<vehicle>/mission_status` | `std_msgs/msg/Int8` | Server | Mission mode: 0 idle, 4 waypoint, 6 path following |
+| `/<vehicle>/pause_status` | `std_msgs/msg/Bool` | Browser | `true` paused, `false` unpaused. Its presence enables Pause |
 | `/<vehicle>/cpf/fleet` | `farol2_cpf/msg/CpfFleet` | Browser | The vehicle's CPF fleet: name, members, topology |
 | `/<vehicle>/path_following/debug` | `farol2_path_following/msg/PFDebug` | Server | Path-following plots |
 | `/simulation/stats` | `diagnostic_msgs/msg/DiagnosticArray` | Browser | SIM readout (optional) |
 
-Subscriptions request at most 10 Hz with a queue of 1 (1 Hz for `/simulation/stats`). `mission_status` and `cpf/fleet` are not throttled, so changes are never missed. `cpf/fleet` is latched, so Polar gets each vehicle's fleet as soon as it subscribes.
+Subscriptions request at most 10 Hz with a queue of 1 (1 Hz for `/simulation/stats`). `mission_status`, `pause_status` and `cpf/fleet` are not throttled, so changes are never missed. `cpf/fleet` is latched, so Polar gets each vehicle's fleet as soon as it subscribes.
 
 ## Published topics
 
 | Topic | Type | Sent when |
 | --- | --- | --- |
 | `/<vehicle>/mission_status` | `std_msgs/msg/Int8` `{data: 0}` | **Stop** |
+| `/<vehicle>/pause_status` | `std_msgs/msg/Bool` `{data: true}` | **Pause** |
 | `/<vehicle>/addons/Mission_String` | `std_msgs/msg/String` (Ponte v3 text) | Mission tool **Upload & start**. The vehicle starts following immediately. |
 
 ## Services called
@@ -44,6 +46,7 @@ Subscriptions request at most 10 Hz with a queue of 1 (1 Hz for `/simulation/sta
 | Service (under `/<vehicle>/`) | Type | Called by | Feature |
 | --- | --- | --- | --- |
 | `waypoint/send_wp_standard` | `farol2_waypoint/srv/SendWpType1` | Browser | Go here (`x` = northing, `y` = easting, in the vehicle's UTM zone) |
+| `unpause` | `std_srvs/srv/Trigger` | Browser | Unpause |
 | `planning/dive_to_depth` | `farol2_planning/srv/DiveToDepth` | Browser | Dive |
 | `planning/dive_to_altitude` | `farol2_planning/srv/DiveToAltitude` | Browser | Dive |
 | `planning/surface` | `std_srvs/srv/Trigger` | Browser | Surface |

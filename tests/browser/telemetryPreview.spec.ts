@@ -50,9 +50,7 @@ test('telemetry toolbar previews actions without vehicle commands and opens exis
   await expect(telemetry.getByRole('group', { name: 'Telemetry views' })).toHaveCount(0);
   await expect(telemetry.getByText('VEHICLE TELEMETRY', { exact: true })).toHaveCount(0);
   await expect(telemetry.getByLabel('Heading · true reference unavailable')).toHaveText('—');
-  await telemetry.getByRole('button', { name: 'Pause vehicle', exact: true }).click();
-  await expect(telemetry.getByRole('status')).toHaveText(/Pause.*No command sent/);
-  await telemetry.getByRole('button', { name: 'Dismiss control preview' }).click();
+  await expect(telemetry.getByRole('button', { name: 'Pause vehicle', exact: true })).toBeDisabled();
   await telemetry.getByRole('button', { name: 'Vehicle camera', exact: true }).click();
   await expect(telemetry.getByRole('region', { name: 'Vehicle camera preview' })).toContainText('Camera availability is not connected yet.');
   await telemetry.getByRole('button', { name: 'Vehicle camera', exact: true }).click();

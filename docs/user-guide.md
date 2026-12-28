@@ -61,6 +61,8 @@ Plot history is collected by the GCS server, so it keeps recording when no windo
 | --- | --- | --- |
 | **Go here** | Select a vehicle, right-click the map | ROS connected, Live navigation |
 | **Stop** | Stop button in the telemetry toolbar. Sends one idle request (`mission_status = 0`). | ROS connected. Works with stale navigation. |
+| **Pause** | Pause button in the telemetry toolbar. Brings the motors to zero, but **does not stop the mission**. | ROS connected, and a vehicle that can pause |
+| **Unpause** | Replaces Pause while the vehicle is paused. Put the throttle levers at zero, then confirm. The vehicle refuses if a lever is not at zero, and continues an active mission at once. | ROS connected, and a vehicle that can pause |
 | **Dive** | Dive button in the telemetry toolbar. Choose a depth or altitude, then **hold** the confirm button for 2 s. | ROS connected, Live navigation, recent vertical-manager status |
 | **Surface** | Replaces Dive while a dive is active. Returns to zero depth; horizontal motion continues. | ROS connected |
 | **PID tuning** | Expanded → Inner loops → **Tune** | GCS server connected. Changes last until the inner-loop node restarts and are not saved to YAML. |
@@ -71,7 +73,10 @@ The last accepted waypoint is drawn as a cross in the vehicle's colour.
 > [!NOTE]
 > The current Farol2 standard waypoint controller drives at a fixed 0.3 m/s, even inside the arrival radius.
 
-Pause and the camera button are not functional yet.
+> [!NOTE]
+> Vehicles that can pause, such as `magicelectric`, start paused, and pause again when someone takes a throttle lever. The driver only reports changes, so **Motor control** shows `Unknown` after Polar connects, and can be outdated after the drivers restart. While it is not `Unpaused`, the button opens a dialog that offers both Pause and Unpause.
+
+The camera button is not functional yet.
 
 ## Planning missions
 
