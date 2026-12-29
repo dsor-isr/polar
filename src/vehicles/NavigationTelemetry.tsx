@@ -1,4 +1,5 @@
 import { formatDegrees } from '../map/coordinates';
+import { gnssFixName } from './navigation';
 import type { NavigationState } from './navigation';
 import type { InnerLoopReferences, InnerLoopStatus, ReferenceChannel } from './innerLoopReferences';
 
@@ -28,6 +29,7 @@ export function NavigationTelemetry({ navigation: nav, lastReceivedAtMs, referen
       rows: [
         ['Latitude', formatDegrees(nav.global_position.latitude, 'latitude')],
         ['Longitude', formatDegrees(nav.global_position.longitude, 'longitude')],
+        ['GNSS fix', gnssFixName(nav.gnss_fix_quality)],
         ['Speed over ground', formatNumber(nav.speed_over_ground, 2, ' m/s'), velocityMode === 'survey_speed_ground' ? 'surge' : undefined],
         ['Heading · true', formatNumber(nav.attitude.yaw, 1, '°'), courseReference ? undefined : 'yaw'],
         ...(groundVelocity || waterVelocity ? [[`Surge · ${waterVelocity ? 'water' : 'ground'}`, formatNumber(waterVelocity ? nav.velocity_through_water.x : nav.velocity_over_ground.x, 2, ' m/s'), 'surge'] as [string, string, ReferenceChannel]] : []),

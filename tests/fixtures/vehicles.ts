@@ -42,6 +42,7 @@ function createMockNavigation({ latitude, longitude, headingDeg, speedMps, depth
     current_direction: headingDeg,
     thruster_rpm: [800, 800],
     control_surface_angle: [0, 0],
+    gnss_fix_quality: 4,
   };
 }
 

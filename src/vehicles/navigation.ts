@@ -26,7 +26,22 @@ export type NavigationState = {
   current_direction: number; // degrees, north = 0, clockwise positive
   thruster_rpm: number[];
   control_surface_angle: number[]; // degrees
+  gnss_fix_quality: number | null; // GNSS_FIX_* constant; null when the vehicle's farol2 does not send it
 };
+
+const GNSS_FIX_NAMES: Record<number, string> = {
+  [-2]: 'No GNSS data',
+  [-1]: 'No fix',
+  0: 'Standalone',
+  1: 'SBAS',
+  2: 'Differential',
+  4: 'RTK fixed',
+  5: 'RTK float',
+};
+
+export function gnssFixName(quality: number | null): string {
+  return quality === null ? '-' : GNSS_FIX_NAMES[quality] ?? `Unknown (${quality})`;
+}
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -64,7 +79,8 @@ export function isNavigationState(value: unknown): value is NavigationState {
     && vector(value.velocity_over_ground) && vector(value.velocity_through_water)
     && vector(value.angular_velocity) && vector(value.current_velocity_ned)
     && Array.isArray(value.thruster_rpm) && value.thruster_rpm.every(measurement)
-    && Array.isArray(value.control_surface_angle) && value.control_surface_angle.every(measurement);
+    && Array.isArray(value.control_surface_angle) && value.control_surface_angle.every(measurement)
+    && (value.gnss_fix_quality === null || Number.isInteger(value.gnss_fix_quality));
 }
 
 // Normalize rosbridge's JSON-safe null/quoted NaN representations only in
@@ -92,5 +108,7 @@ export function parseNavigationState(value: unknown): NavigationState | null {
   for (const key of ['thruster_rpm', 'control_surface_angle']) {
     if (Array.isArray(result[key])) result[key] = result[key].map(unavailable);
   }
+  // Older farol2 versions do not have this field.
+  if (result.gnss_fix_quality === undefined) result.gnss_fix_quality = null;
   return isNavigationState(result) ? result : null;
 }

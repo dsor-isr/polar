@@ -71,4 +71,5 @@ Service calls time out after 5 s.
 - **Freshness:** navigation counts as Live for 5 s after it is *received*, by browser or server clock. The ROS header stamp, which may be simulation time, is not used for this.
 - **Units:** angles in navigation and references are degrees, and heading is clockwise from north. Path-following debug angles arrive in radians and are converted for display.
 - **Missing values:** `NaN`, `null` or `"NaN"` in floating-point fields mean "not available" and are shown as `–`. Malformed messages are rejected with a warning, and the last valid state is kept.
+- **GNSS fix:** `NavigationState.gnss_fix_quality` holds a `GNSS_FIX_*` constant. It is optional: vehicles with an older farol2 are accepted without it. rosbridge must use the same `farol2_interfaces` version as the vehicle, or it can drop its navigation messages.
 - **Altitude reference** means clearance above the seabed (`NavigationState.altimeter`), not WGS 84 altitude.

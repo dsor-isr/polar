@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { isNavigationState, parseNavigationState } from '../src/vehicles/navigation.ts';
+import { gnssFixName, isNavigationState, parseNavigationState } from '../src/vehicles/navigation.ts';
 import { navigationTopics, parseRosbridgeMessage } from '../src/ros/rosbridge.ts';
 import { vehicleStatus } from '../src/vehicles/vehicles.ts';
 import { testVehicles } from './fixtures/vehicles.ts';
@@ -57,4 +57,16 @@ test('NaN encodings preserve navigation while metadata and malformed fields rema
   assert.equal(parseNavigationState({ ...sample, header: { ...sample.header, stamp: { sec: null, nanosec: 0 } } }), null);
   assert.deepEqual(parseRosbridgeMessage('{"depth":NaN,"frame":"NaN","escaped":"a\\\"NaN","values":[NaN,1]}'),
     { depth: null, frame: 'NaN', escaped: 'a"NaN', values: [null, 1] });
+});
+
+test('GNSS fix quality is named, and optional for vehicles with an older farol2', () => {
+  const sample = testVehicles[0].navigation!;
+  assert.equal(parseNavigationState({ ...sample, gnss_fix_quality: 5 })?.gnss_fix_quality, 5);
+  const { gnss_fix_quality: _omitted, ...older } = sample;
+  assert.equal(parseNavigationState(older)?.gnss_fix_quality, null);
+  for (const malformed of ['4', 4.5, NaN, true]) {
+    assert.equal(parseNavigationState({ ...sample, gnss_fix_quality: malformed }), null);
+  }
+  assert.deepEqual([-2, -1, 0, 1, 2, 4, 5, 7, null].map(gnssFixName),
+    ['No GNSS data', 'No fix', 'Standalone', 'SBAS', 'Differential', 'RTK fixed', 'RTK float', 'Unknown (7)', '-']);
 });

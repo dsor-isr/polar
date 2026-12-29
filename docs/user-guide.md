@@ -40,6 +40,7 @@ Selecting a vehicle opens its telemetry window. Each vehicle has at most one.
 - Drag the title bar to move a window and its edges to resize it. Positions are remembered per vehicle.
 - **Ref** values (mint) show the latest controller reference beside the measured state. They show a dash after 5 s without updates.
 - The network icon is green while that vehicle's navigation is Live.
+- **GNSS fix** shows the quality of the position: `RTK fixed` is the best, then `RTK float`, `Differential` or `SBAS`, and `Standalone`. With `No fix` or `No GNSS data`, the position is the last known one or an estimate. A dash means that the vehicle's farol2 does not send it.
 
 Use the **expand** button in the window's toolbar for more detail:
 
