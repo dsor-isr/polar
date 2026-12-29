@@ -121,6 +121,30 @@ test('Survey designs offline, keeps the Mission tool intact and saves an ordinar
   expect(actions).toHaveLength(0); expect(published).toHaveLength(0);
 });
 
+test('assigning vehicles leaves the survey where it was designed; only Place at vehicles moves it', async ({ page }) => {
+  const { panel, actions } = await installSurvey(page);
+  await expect(panel.getByRole('button', { name: 'Place at vehicles', exact: true })).toBeEnabled();
+  const designed = (await saved(page)).reference;
+  await assign(page, 1);
+  expect((await saved(page)).reference).toEqual(designed);
+  // Swapping the only vehicle for others does not move it either.
+  await panel.getByRole('checkbox', { name: testVehicles[0].name, exact: true }).uncheck();
+  for (const vehicle of testVehicles.slice(1, 3)) await panel.getByRole('checkbox', { name: vehicle.name, exact: true }).check();
+  await expect.poll(async () => (await saved(page)).vehicleIds).toEqual(testVehicles.slice(1, 3).map(vehicle => vehicle.id));
+  expect((await saved(page)).reference).toEqual(designed);
+  // The uploaded path starts at the first point of the design, not at the vehicle.
+  await panel.getByRole('checkbox', { name: testVehicles[2].name, exact: true }).uncheck();
+  await panel.getByRole('button', { name: 'Review & launch', exact: false }).click();
+  await panel.getByRole('button', { name: 'Upload survey', exact: false }).click();
+  await expect(panel).toContainText('Survey uploaded · Ready to start');
+  const start = designed.segments[0].start;
+  const uploaded = JSON.stringify(actions[0].members[0].sections[0]);
+  for (const axis of [0, 1]) expect(uploaded).toContain(String(designed.origin[axis] + start[axis]));
+  await panel.getByRole('button', { name: 'Design', exact: false }).first().click();
+  await panel.getByRole('button', { name: 'Place at vehicles', exact: true }).click();
+  await expect.poll(async () => (await saved(page)).reference.origin).not.toEqual(designed.origin);
+});
+
 test('one vehicle uploads an acknowledged path and starts and stops PF without reading or starting CPF', async ({ page }) => {
   const { panel, actions, configReads, published } = await installSurvey(page);
   await assign(page, 1);

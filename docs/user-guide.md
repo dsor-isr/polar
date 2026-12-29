@@ -110,7 +110,7 @@ Click **Mission**. Choose a preset (lawnmower, inverted lawnmower, racetrack, ci
 Click **Survey** to plan paths for one vehicle or a cooperative fleet (CPF). It keeps a workspace of named surveys and works in three steps:
 
 1. **Design**: choose a pattern, size, heading and speed, or import an existing route. Ctrl+R rotates the survey 90° and Ctrl+M mirrors it. **Place at vehicles** moves it to where the vehicles are.
-2. **Vehicles**: assign 1–16 vehicles. One vehicle follows the path as designed; several get parallel lanes at the **spacing** you set. Drag the vehicles to reorder the lanes.
+2. **Vehicles**: assign 1–16 vehicles. The survey stays where you designed it. One vehicle follows the path as designed; several get parallel lanes at the **spacing** you set. Drag the vehicles to reorder the lanes.
 3. **Launch**: review readiness, **Upload survey**, then **Start survey**. Vehicles must be Idle or in Waypoint mode to upload. **Stop survey** stops path following and CPF.
 
 Use the toolbar to save or load the whole workspace, or to import, save, duplicate and delete single surveys. **Import survey** also opens files saved with the former CPF tool.

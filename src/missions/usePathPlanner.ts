@@ -116,12 +116,8 @@ export function usePathPlanner({ map, active, vehicles, onClose, invalidateUploa
     if (!plan) return;
     const vehicleIds = checked ? [...selected, id] : selected.filter(value => value !== id);
     if (vehicleIds.length > 16) { setError('Choose up to 16 vehicles.'); return; }
-    let reference = plan.reference;
-    if (checked && selected.length === 0) {
-      try { reference = positionAtVehicles(reference, vehicleIds); fitted.current = false; }
-      catch (failure) { setError(failure instanceof Error ? failure.message : 'Cannot place mission.'); }
-    }
-    setPlan({ ...plan, reference, vehicleIds });
+    // A survey stays where it was designed; only Place at vehicles moves it.
+    setPlan({ ...plan, vehicleIds });
   };
   const fitFleet = (pathsToFit?: Mission[]) => {
     const paths = pathsToFit ?? (generated.length ? generated : plan ? [plan.reference] : []);
