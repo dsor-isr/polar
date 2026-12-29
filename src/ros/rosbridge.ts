@@ -8,7 +8,7 @@ import { verticalStatusTopics, parseVerticalStatus, VERTICAL_STATUS_TYPE } from 
 import type { VerticalStatus, VerticalStatusTopic } from '../vehicles/vehicleVertical';
 import { cpfFleetTopics, parseCpfFleet, CPF_FLEET_TYPE } from '../cpf/cpfFleet';
 import type { CpfFleetState, CpfFleetTopic } from '../cpf/cpfFleet';
-import { pauseTopics, parsePauseStatus, PAUSE_STATUS_TYPE } from '../vehicles/vehiclePause';
+import { pausableTopics, pauseTopics, parsePauseStatus, PAUSE_STATUS_TYPE } from '../vehicles/vehiclePause';
 import type { PauseStatus, PauseTopic } from '../vehicles/vehiclePause';
 
 // Some bridges emit bare NaN, which JSON.parse rejects. Match quoted strings
@@ -104,6 +104,17 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
     }
     serviceCalls.clear();
   };
+  const callService: RosbridgeConnection['callService'] = (service, type, args) => new Promise((resolve, reject) => {
+    if (stopped || !socket || socket.readyState !== WebSocket.OPEN) { reject(new Error('ROS is disconnected; command was not sent.')); return; }
+    const id = `command-${++sequence}`;
+    const timer = setTimeout(() => {
+      serviceCalls.delete(id);
+      reject(new Error('No acknowledgement within 5 seconds; the command may have executed. It will not be retried.'));
+    }, 5000);
+    serviceCalls.set(id, { resolve, reject, timer });
+    try { socket.send(JSON.stringify({ op: 'call_service', id, service, type, args })); }
+    catch { clearTimeout(timer); serviceCalls.delete(id); reject(new Error('Could not send the command.')); }
+  });
   const publishers = new Set<string>();
   const subscriptions = new Map<string, string>();
   const innerLoopSubscriptions = new Map<string, InnerLoopTopic>();
@@ -111,6 +122,7 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
   const cpfFleetSubscriptions = new Map<string, string>();
   const pauseSubscriptions = new Map<string, string>();
   let simulationStatsSubscribed = false;
+  let discoveringPause = false;
 
   const clearTimers = () => {
     clearTimeout(connectTimer);
@@ -135,6 +147,27 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
     socket = connection;
     const active = () => !stopped && socket === connection;
     const send = (message: object) => connection.send(JSON.stringify(message));
+
+    const updatePauseTopics = (topics: PauseTopic[]) => {
+      callbacks.onPauseDiscovery(topics);
+      const visible = new Set(topics.map(({ topic }) => topic));
+      for (const topic of pauseSubscriptions.keys()) {
+        if (!visible.has(topic)) {
+          send({ op: 'unsubscribe', id: `pause:${topic}`, topic });
+          pauseSubscriptions.delete(topic);
+        }
+      }
+      for (const { id, topic } of topics) {
+        if (pauseSubscriptions.has(topic)) continue;
+        pauseSubscriptions.set(topic, id);
+        send({ op: 'subscribe', id: `pause:${topic}`, topic, type: PAUSE_STATUS_TYPE, compression: 'none' });
+        // Advertise now: a message sent right after advertising can be lost, and a pause must not be.
+        if (!publishers.has(topic)) {
+          send({ op: 'advertise', topic, type: PAUSE_STATUS_TYPE, latch: false, queue_size: 1 });
+          publishers.add(topic);
+        }
+      }
+    };
 
     const discover = () => {
       if (!active() || connection.readyState !== WebSocket.OPEN || pendingRequest) return;
@@ -222,23 +255,13 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
           send({ op: 'subscribe', id: `cpf-fleet:${topic}`, topic, type: CPF_FLEET_TYPE, compression: 'none', queue_length: 1 });
         }
         const pauseStatusTopics = pauseTopics(message.values, new Set(topics.map(({ id }) => id)));
-        callbacks.onPauseDiscovery(pauseStatusTopics);
-        const pauseVisible = new Set(pauseStatusTopics.map(({ topic }) => topic));
-        for (const topic of pauseSubscriptions.keys()) {
-          if (!pauseVisible.has(topic)) {
-            send({ op: 'unsubscribe', id: `pause:${topic}`, topic });
-            pauseSubscriptions.delete(topic);
-          }
-        }
-        for (const { id, topic } of pauseStatusTopics) {
-          if (pauseSubscriptions.has(topic)) continue;
-          pauseSubscriptions.set(topic, id);
-          send({ op: 'subscribe', id: `pause:${topic}`, topic, type: PAUSE_STATUS_TYPE, compression: 'none' });
-          // Advertise now: a message sent right after advertising can be lost, and a pause must not be.
-          if (!publishers.has(topic)) {
-            send({ op: 'advertise', topic, type: PAUSE_STATUS_TYPE, latch: false, queue_size: 1 });
-            publishers.add(topic);
-          }
+        if (!pauseStatusTopics.length) updatePauseTopics([]);
+        else if (!discoveringPause) {
+          discoveringPause = true;
+          // If this fails, keep what is known: the next discovery asks again.
+          void callService('/rosapi/services', 'rosapi_msgs/srv/Services', {}).then((services) => {
+            if (active()) updatePauseTopics(pausableTopics(pauseStatusTopics, services));
+          }).catch(() => undefined).finally(() => { discoveringPause = false; });
         }
         const innerTopics = innerLoopTopics(message.values, topics);
         callbacks.onInnerLoopDiscovery(innerTopics);
@@ -391,17 +414,7 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
       }
       socket.send(JSON.stringify({ op: 'publish', id: `mission-${++sequence}`, topic, msg: { data: text }, latch: false }));
     },
-    callService: (service, type, args) => new Promise((resolve, reject) => {
-      if (stopped || !socket || socket.readyState !== WebSocket.OPEN) { reject(new Error('ROS is disconnected; command was not sent.')); return; }
-      const id = `command-${++sequence}`;
-      const timer = setTimeout(() => {
-        serviceCalls.delete(id);
-        reject(new Error('No acknowledgement within 5 seconds; the command may have executed. It will not be retried.'));
-      }, 5000);
-      serviceCalls.set(id, { resolve, reject, timer });
-      try { socket.send(JSON.stringify({ op: 'call_service', id, service, type, args })); }
-      catch { clearTimeout(timer); serviceCalls.delete(id); reject(new Error('Could not send the command.')); }
-    }),
+    callService,
     disconnect: () => {
       stopped = true;
       clearTimers();

@@ -21,6 +21,14 @@ export function pauseTopics(values: unknown, ids: ReadonlySet<string>): PauseTop
   return result;
 }
 
+// Farol2 listens to pause_status on every vehicle, so the topic alone does not mean that a vehicle
+// can pause: the thruster driver, which owns the pause, also offers the unpause service.
+export function pausableTopics(topics: PauseTopic[], values: unknown): PauseTopic[] {
+  if (!isRecord(values) || !Array.isArray(values.services)) return [];
+  const services = new Set<unknown>(values.services);
+  return topics.filter(({ id }) => services.has(`/${id}/unpause`));
+}
+
 export function parsePauseStatus(value: unknown): 'paused' | 'unpaused' | null {
   if (!isRecord(value) || typeof value.data !== 'boolean') return null;
   return value.data ? 'paused' : 'unpaused';

@@ -14,7 +14,7 @@ Two components connect to rosbridge:
 | Service | Used by | Rate |
 | --- | --- | --- |
 | `/rosapi/topics` | Browser, Server | Every 3 s |
-| `/rosapi/services` | Server (path-following services) | Every 3 s |
+| `/rosapi/services` | Server (path-following services), Browser (which vehicles can pause) | Every 3 s |
 
 ## Subscribed topics
 
@@ -26,7 +26,7 @@ Two components connect to rosbridge:
 | `/<vehicle>/inner_loop/ref/{depth,altitude}` | `std_msgs/msg/Float32` | Browser, Server | Reference values |
 | `/<vehicle>/planning/vertical_status` | `farol2_planning/msg/VerticalManagerStatus` | Browser | Dive / Surface state |
 | `/<vehicle>/mission_status` | `std_msgs/msg/Int8` | Server | Mission mode: 0 idle, 4 waypoint, 6 path following |
-| `/<vehicle>/pause_status` | `std_msgs/msg/Bool` | Browser | `true` paused, `false` unpaused. Its presence enables Pause |
+| `/<vehicle>/pause_status` | `std_msgs/msg/Bool` | Browser | `true` paused, `false` unpaused. Used only for vehicles with an `unpause` service |
 | `/<vehicle>/cpf/fleet` | `farol2_cpf/msg/CpfFleet` | Browser | The vehicle's CPF fleet: name, members, topology |
 | `/<vehicle>/path_following/debug` | `farol2_path_following/msg/PFDebug` | Server | Path-following plots |
 | `/simulation/stats` | `diagnostic_msgs/msg/DiagnosticArray` | Browser | SIM readout (optional) |
