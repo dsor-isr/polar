@@ -1,0 +1,37 @@
+{
+  "format": "polar-missions",
+  "version": 2,
+  "missions": [
+    {
+      "type": "individual",
+      "id": "line_mission_tejo_west",
+      "name": "Tejo line, west",
+      "origin": [
+        481691.5,
+        4282340
+      ],
+      "zone": 29,
+      "north": true,
+      "preset": "custom",
+      "width": 823,
+      "height": 204,
+      "rotation": 0,
+      "count": 3,
+      "speed": 0.3,
+      "segments": [
+        {
+          "kind": "line",
+          "start": [
+            411.5,
+            102
+          ],
+          "end": [
+            -411.5,
+            -102
+          ],
+          "speed": 0.3
+        }
+      ]
+    }
+  ]
+}

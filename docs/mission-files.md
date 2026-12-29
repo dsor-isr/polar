@@ -50,3 +50,19 @@ LINE 100 50 0 50 0.5 -1
 - The letter after the zone is a **latitude band**, not a hemisphere: `29S` is Portugal, in the northern hemisphere.
 - Records: `LINE`, `ARC`, `POINT` and `FORMATION`. `POINT` tasks and formations can be imported and exported, but not uploaded to a vehicle.
 - Version 5, DXF, KML and SCXML are not supported.
+
+## Sample missions
+
+[`sample_missions/`](../sample_missions) has missions that are repeated in trials, as Polar JSON. Open one with Mission **Import**. They were converted from the Ponte files with the same names, and keep the same coordinates and speeds.
+
+| File | Path | Speed |
+| --- | --- | --- |
+| `line_mission_tejo_east.json` | 848 m line on the Tejo, course 076° | 0.4 |
+| `line_mission_tejo_west.json` | The same line, course 256° | 0.3 |
+| `line_mission_tejo_south.json` | 563 m line on the Tejo, course 167° | 0.3 |
+| `line_mission_tejo_north.json` | The same line, course 347° | 0.3 |
+
+They were made for the magicelectric. Its inner loop runs surge in open loop by default, so there the speed is a share of the maximum RPM (0.3 is 660 RPM), not m/s. On other vehicles, check the speed first.
+
+> [!WARNING]
+> **Upload & start** starts the mission at once, and the vehicle heads for the path from wherever it is. Drive it to open water near the start of the line first.
