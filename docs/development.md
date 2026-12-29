@@ -49,7 +49,7 @@ LIVE_NAUTICAL=1 npm run test:e2e -- tests/browser/nauticalLayers.spec.ts --grep 
 | `src/vehicles/` | Navigation message validation, markers, telemetry windows, commands |
 | `src/telemetry/` | Inner-loop and path-following plots, PID and PF tuning dialogs |
 | `src/missions/` | Mission geometry, Mission designer, file formats |
-| `src/cpf/`, `src/survey/` | CPF fleet planner and Survey planner |
+| `src/cpf/`, `src/survey/` | Survey planner; `cpf/` holds its fleet paths, fleet assignment and gain tuning |
 | `src/trails/` | Trail recording and IndexedDB storage |
 | `src/windows/` | Floating-window placement, resizing and tiling |
 | `src/logbook/`, `src/measurement/`, `src/settings/` | Logbook, Measure tool, Settings |

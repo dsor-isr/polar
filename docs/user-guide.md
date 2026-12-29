@@ -11,7 +11,7 @@
 
 ## The screen
 
-- **Header:** the tools (Logbook, Mission, CPF, Survey, Measure, Tile, Clear all), the **ROS** badge and the fullscreen button. The badge is green when connected and amber otherwise; hover over it for details. Warnings appear next to it.
+- **Header:** the tools (Logbook, Mission, Survey, Measure, Tile, Clear all), the **ROS** badge and the fullscreen button. The badge is green when connected and amber otherwise; hover over it for details. Warnings appear next to it.
 - **Sidebar:** click **»** on the left edge to open it. It holds the vehicle list, map layers and ⚙ Settings. It slides over the map, so the map never resizes.
 - **Bottom bar:** cursor coordinates in lat/lon and UTM. When a simulator publishes `/simulation/stats`, a **SIM** readout shows the real-time factor, physics rate and render FPS.
 
@@ -96,7 +96,7 @@ The camera button is not functional yet.
 
 ## Planning missions
 
-There are three planners, and only one can be open at a time. Designs save automatically in the browser, and opening or editing a planner never sends anything to a vehicle. Only the explicit upload and start buttons do.
+There are two planners, and only one can be open at a time. Designs save automatically in the browser, and opening or editing a planner never sends anything to a vehicle. Only the explicit upload and start buttons do.
 
 ### Mission (single vehicle)
 
@@ -105,29 +105,21 @@ Click **Mission**. Choose a preset (lawnmower, inverted lawnmower, racetrack, ci
 - **Save Polar** / **Import**: Polar JSON files. **Export mission text**: legacy Ponte format. See [Mission files](mission-files.md).
 - **Upload & start**: pick a **Target vehicle**. This publishes the mission on `/<vehicle>/addons/Mission_String` and the vehicle starts following it at once. It requires Live navigation in the same UTM zone. POINT tasks and formations cannot be uploaded.
 
-### CPF (cooperative fleet)
-
-Click **CPF** to plan one reference path that is automatically offset for each selected vehicle.
-
-1. Pick a preset or saved route, then set its size, heading, speed and vehicle **spacing**.
-2. Select vehicles and drag them to reorder lanes. **Place at vehicles** moves the reference to the fleet.
-3. Check the **Fleet name**. Polar suggests the fleet the selected vehicles are already in, or the first free `fleet1`, `fleet2`, …; you can type your own, such as `medusas`.
-4. **Upload fleet** puts the selected vehicles in that fleet and sends each one its path. Vehicles must be Idle or in Waypoint mode.
-5. **Start fleet** starts path following on every vehicle, then CPF. **Stop fleet** stops both; the vehicles stay in their fleet.
-
-Each vehicle's row shows its fleet. On upload, vehicles that were in the fleet but are no longer selected leave it, and so does the rest of any other fleet a selected vehicle came from. A fleet can't change while its mission runs: stop it first.
-
-**Tune CPF** edits the coordination gains live. The advanced section has the topology table: each vehicle uses the progress of the vehicles checked in its row, all of them by default. **Apply topology** sends it, also mid-mission. Per-vehicle start/stop is there too. **Save JSON** / **Load JSON** keep a fleet plan as a file, without the fleet name or topology.
-
 ### Survey (single vehicle or fleet)
 
-**Survey** combines both workflows and manages a workspace of named surveys. It works in three steps:
+Click **Survey** to plan paths for one vehicle or a cooperative fleet (CPF). It keeps a workspace of named surveys and works in three steps:
 
-1. **Design**: choose a pattern, size, heading and speed, or import an existing route. Ctrl+R rotates the survey 90° and Ctrl+M mirrors it.
-2. **Vehicles**: assign 1–16 vehicles. One vehicle follows the path as designed; several get CPF lanes.
-3. **Launch**: review readiness, upload the paths, then **Start survey**.
+1. **Design**: choose a pattern, size, heading and speed, or import an existing route. Ctrl+R rotates the survey 90° and Ctrl+M mirrors it. **Place at vehicles** moves it to where the vehicles are.
+2. **Vehicles**: assign 1–16 vehicles. One vehicle follows the path as designed; several get parallel lanes at the **spacing** you set. Drag the vehicles to reorder the lanes.
+3. **Launch**: review readiness, **Upload survey**, then **Start survey**. Vehicles must be Idle or in Waypoint mode to upload. **Stop survey** stops path following and CPF.
 
-Use the toolbar to save or load the whole workspace, or to import, save, duplicate and delete single surveys.
+Use the toolbar to save or load the whole workspace, or to import, save, duplicate and delete single surveys. **Import survey** also opens files saved with the former CPF tool.
+
+With several vehicles, Launch also has:
+
+- **Fleet name**: Polar suggests the fleet the vehicles are already in, or the first free `fleet1`, `fleet2`, …; you can type your own, such as `medusas`. Upload puts the vehicles in that fleet. Vehicles no longer in the survey leave it, and so does the rest of any other fleet a vehicle came from. A fleet can't change while its mission runs: stop it first.
+- **Tune CPF**: edits the coordination gains live.
+- **Topology & individual controls**: each vehicle uses the progress of the vehicles checked in its row, all of them by default. **Apply topology** sends it, also mid-mission. You can also start or stop PF and CPF separately.
 
 ## Map tools and layers
 

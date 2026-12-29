@@ -98,12 +98,6 @@ export function readMissionPlans(text: string): MissionPlans {
 
 export function readMissionDocument(text: string): Mission[] {
   const plans = readMissionPlans(text);
-  if (plans.cpfPlans.length) throw new Error('Open CPF mission files using Load JSON in the CPF tool.');
+  if (plans.cpfPlans.length) throw new Error('This file has a cooperative mission. Open it in Survey with Import survey.');
   return plans.missions;
-}
-
-export function readCpfMissionDocument(text: string): CpfPlan {
-  const plans = readMissionPlans(text);
-  if (plans.missions.length || plans.cpfPlans.length !== 1) throw new Error('Load a JSON file containing one CPF mission. Individual missions can be opened in the Mission tool.');
-  return plans.cpfPlans[0];
 }

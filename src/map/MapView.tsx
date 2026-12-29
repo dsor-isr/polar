@@ -1,5 +1,4 @@
 import { WindowWorkspace } from '../windows/WindowWorkspace';
-import { CpfTool } from '../cpf/CpfTool';
 import { SurveyTool } from '../survey/SurveyTool';
 import type { Mission } from '../missions/missions';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -111,16 +110,15 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
   const targetRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<Map | null>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
-  const [cpfEnabled, setCpfEnabled] = useState(false);
   const [surveyEnabled, setSurveyEnabled] = useState(false);
-  const [cpfMissions, setCpfMissions] = useState<Mission[]>([]);
+  const [designedMissions, setDesignedMissions] = useState<Mission[]>([]);
   const [missionEnabled, setMissionEnabled] = useState(false);
   const [logbookOpen, setLogbookOpen] = useState(false);
   const closeLogbook = useCallback(() => setLogbookOpen(false), []);
   const closeMissionDesigner = useCallback(() => setMissionEnabled(false), []);
   const [measureEnabled, setMeasureEnabled] = useState(false);
   const mapToolActiveRef = useRef(false);
-  mapToolActiveRef.current = measureEnabled || missionEnabled || cpfEnabled || surveyEnabled;
+  mapToolActiveRef.current = measureEnabled || missionEnabled || surveyEnabled;
   const drawingToolActiveRef = useRef(false);
   drawingToolActiveRef.current = measureEnabled || missionEnabled;
   const disableMeasure = useCallback(() => setMeasureEnabled(false), []);
@@ -268,18 +266,17 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
           <button type="button" className="panel-toggle logbook-toggle" aria-pressed={logbookOpen} title="Open the shared field-trial logbook" onClick={() => setLogbookOpen((value) => !value)}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M5 3H19V21H5ZM8 3V21M11 7H16M11 11H16M11 15H15M3 7H6M3 12H6M3 17H6" /></svg>Logbook
           </button>
-          <button type="button" className="panel-toggle mission-toggle" aria-pressed={missionEnabled} title="Design and edit missions" onClick={() => { closeCommandMenu(); setSurveyEnabled(false); setCpfEnabled(false); setMeasureEnabled(false); setMissionEnabled((enabled) => !enabled); }}>
+          <button type="button" className="panel-toggle mission-toggle" aria-pressed={missionEnabled} title="Design and edit missions" onClick={() => { closeCommandMenu(); setSurveyEnabled(false); setMeasureEnabled(false); setMissionEnabled((enabled) => !enabled); }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M4 4H18A3 3 0 0 1 18 10H6A3 3 0 0 0 6 16H20M4 20H16" /></svg>Mission
           </button>
-          <button type="button" className="panel-toggle" aria-pressed={cpfEnabled} onClick={() => { closeCommandMenu(); setSurveyEnabled(false); setMeasureEnabled(false); setMissionEnabled(false); setCpfEnabled(v => !v); }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M6 17 12 6l6 11M6 17h12"/><circle cx="12" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/></svg>CPF</button>
-          <button type="button" className="panel-toggle survey-toggle" aria-pressed={surveyEnabled} title="Plan a survey for one vehicle or a cooperative fleet" onClick={() => { closeCommandMenu(); setMeasureEnabled(false); setMissionEnabled(false); setCpfEnabled(false); setSurveyEnabled(enabled => !enabled); }}>
+          <button type="button" className="panel-toggle survey-toggle" aria-pressed={surveyEnabled} title="Plan a survey for one vehicle or a cooperative fleet" onClick={() => { closeCommandMenu(); setMeasureEnabled(false); setMissionEnabled(false); setSurveyEnabled(enabled => !enabled); }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M5 19V6a3 3 0 0 1 6 0v12a3 3 0 0 0 6 0V5M2 3h3M19 21h3" /></svg>Survey
           </button>
-          <button type="button" className="panel-toggle measure-toggle" aria-pressed={measureEnabled} title="Measure distance and bearing. Drag on the map; hold Shift to snap to 45°." onClick={() => { closeCommandMenu(); setSurveyEnabled(false); setCpfEnabled(false); setMissionEnabled(false); setMeasureEnabled((enabled) => !enabled); }}>
+          <button type="button" className="panel-toggle measure-toggle" aria-pressed={measureEnabled} title="Measure distance and bearing. Drag on the map; hold Shift to snap to 45°." onClick={() => { closeCommandMenu(); setSurveyEnabled(false); setMissionEnabled(false); setMeasureEnabled((enabled) => !enabled); }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 16L16 3L21 8L8 21ZM7 12L10 15M11 8L14 11M15 4L18 7" /></svg>
             Measure
           </button>
-          <button type="button" className="panel-toggle" aria-label="Tile windows" aria-keyshortcuts="Alt+Shift+t" title="Tile open windows in the available workspace · Alt+Shift+T" disabled={!telemetryWindows.length && !missionEnabled && !cpfEnabled && !surveyEnabled && !logbookOpen} onClick={() => setArrangeVersion(version => version + 1)}>
+          <button type="button" className="panel-toggle" aria-label="Tile windows" aria-keyshortcuts="Alt+Shift+t" title="Tile open windows in the available workspace · Alt+Shift+T" disabled={!telemetryWindows.length && !missionEnabled && !surveyEnabled && !logbookOpen} onClick={() => setArrangeVersion(version => version + 1)}>
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="3" y="3" width="10" height="18" rx="1"/><rect x="16" y="3" width="5" height="8" rx="1"/><rect x="16" y="14" width="5" height="7" rx="1"/></svg>
             Tile
           </button>
@@ -325,11 +322,10 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
         {map && <BathymetryLayer map={map} enabled={mapLayers.bathymetry} opacity={mapLayers.bathymetryOpacity} retryKey={bathymetryRetry} onStatus={setBathymetryStatus} />}
         {map && <ExpoBathymetryLayer map={map} enabled={mapLayers.expoBathymetry} retryKey={expoRetry} onStatus={setExpoStatus} />}
         {map && <OpenSeaMapLayer map={map} enabled={mapLayers.openSeaMap} retryKey={openSeaMapRetry} onStatus={setOpenSeaMapStatus} />}
-        {map && <OverpassLayer map={map} enabled={mapLayers.overpass} interactive={!measureEnabled && !missionEnabled && !cpfEnabled && !surveyEnabled} retryKey={overpassRetry} inspectKey={inspectMarkers} onOpen={revealNauticalPopup} onStatus={setOverpassStatus} />}
+        {map && <OverpassLayer map={map} enabled={mapLayers.overpass} interactive={!measureEnabled && !missionEnabled && !surveyEnabled} retryKey={overpassRetry} inspectKey={inspectMarkers} onOpen={revealNauticalPopup} onStatus={setOverpassStatus} />}
         <WindowWorkspace sidebarOpen={isSidebarOpen} arrangeVersion={arrangeVersion}>
-        {map && <MissionDesigner map={map} active={missionEnabled} hidePaths={cpfEnabled || surveyEnabled} onClose={closeMissionDesigner} vehicles={vehicles} selectedVehicleId={selectedVehicleId} onUpload={ros.uploadMission} onMissionsChange={setCpfMissions} />}
-        {map && <CpfTool map={map} active={cpfEnabled} hidePaths={surveyEnabled} invalidateUploads={surveyEnabled || missionEnabled} vehicles={vehicles} missions={cpfMissions} onClose={() => setCpfEnabled(false)} />}
-        {map && <SurveyTool map={map} active={surveyEnabled} hidePaths={missionEnabled || cpfEnabled} vehicles={vehicles} missions={cpfMissions} selectedVehicleId={selectedVehicleId} canSelectPaths={!measureEnabled} onOpen={() => { closeCommandMenu(); setSurveyEnabled(true); }} onClose={() => setSurveyEnabled(false)} />}
+        {map && <MissionDesigner map={map} active={missionEnabled} hidePaths={surveyEnabled} onClose={closeMissionDesigner} vehicles={vehicles} selectedVehicleId={selectedVehicleId} onUpload={ros.uploadMission} onMissionsChange={setDesignedMissions} />}
+        {map && <SurveyTool map={map} active={surveyEnabled} hidePaths={missionEnabled} vehicles={vehicles} missions={designedMissions} selectedVehicleId={selectedVehicleId} canSelectPaths={!measureEnabled} onOpen={() => { closeCommandMenu(); setSurveyEnabled(true); }} onClose={() => setSurveyEnabled(false)} />}
         {telemetryWindows.map((window) => {
           const vehicle = vehicles.find((entry) => entry.id === window.vehicleId);
           const surfaceAction = showSurfaceAction(vehicle?.verticalStatus ?? null);
@@ -338,7 +334,7 @@ export function MapView({ startupWarning }: { startupWarning?: string | null }) 
               : vehicle ? diveUnavailableReason(vehicle, ros.status === 'connected', ros.now) : 'Vehicle unavailable.';
           return vehicle && <VehicleTelemetry key={vehicle.id} vehicle={vehicle} status={vehicleStatus(vehicle, ros.status === 'connected', ros.now)} now={ros.now}
             pinned={window.pinned} zIndex={window.zIndex}
-            escapeEnabled={window.zIndex === topTelemetryZIndex && !missionEnabled && !cpfEnabled && !surveyEnabled && !measureEnabled && !commandMenu && !logbookOpen}
+            escapeEnabled={window.zIndex === topTelemetryZIndex && !missionEnabled && !surveyEnabled && !measureEnabled && !commandMenu && !logbookOpen}
             onFocus={() => focusTelemetry(vehicle.id)}
             onOpenSettings={() => setVehicleSettingsId(vehicle.id)}
             onStop={() => ros.stopVehicle(vehicle.id)} canStop={ros.status === 'connected'}

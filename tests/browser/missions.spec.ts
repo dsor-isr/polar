@@ -19,9 +19,8 @@ test('mission tool precedes Measure and supports presets, parameters, multiple m
   await page.goto('/');
   await expect(page.getByRole('group', { name: 'Map tools' }).getByRole('button').nth(0)).toHaveText('Logbook');
   await expect(page.getByRole('group', { name: 'Map tools' }).getByRole('button').nth(1)).toHaveText('Mission');
-  await expect(page.getByRole('group', { name: 'Map tools' }).getByRole('button').nth(2)).toHaveText('CPF');
-  await expect(page.getByRole('group', { name: 'Map tools' }).getByRole('button').nth(3)).toHaveText('Survey');
-  await expect(page.getByRole('group', { name: 'Map tools' }).getByRole('button').nth(4)).toHaveText('Measure');
+  await expect(page.getByRole('group', { name: 'Map tools' }).getByRole('button').nth(2)).toHaveText('Survey');
+  await expect(page.getByRole('group', { name: 'Map tools' }).getByRole('button').nth(3)).toHaveText('Measure');
   await openDesigner(page);
   await expect(panel(page)).toContainText('5 segments');
   await expect(page.locator('.mission-handle')).toHaveCount(9);

@@ -40,7 +40,7 @@ The Polar server keeps its own connection to `ws://127.0.0.1:9090` for shared pl
 | --- | --- | --- |
 | Logbooks, shared telemetry settings | Docker volume `polar-gcs_gcs_data` | Yes |
 | Telemetry plot history | Server memory, cleared on restart | Yes |
-| Missions, surveys, CPF plans | Browser storage | No, export a file to share |
+| Missions, surveys | Browser storage | No, export a file to share |
 | Vehicle trails, colours, map layers, browser settings | Browser storage | No |
 
 Browser storage belongs to the exact address you open, host **and** port. `localhost:5180` and `192.168.1.10:5180` count as two different browsers, so export missions and surveys before switching addresses.

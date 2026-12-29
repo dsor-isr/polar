@@ -2,7 +2,7 @@ import { customBounds, distance, localToLonLat, newMissionId } from './missions'
 import type { Mission, Point2 } from './missions';
 import { validateMission } from './missionValidation';
 export { validateMission } from './missionValidation';
-export { missionDocument, readMissionDocument, readMissionPlans, readCpfMissionDocument } from './missionDocuments';
+export { missionDocument, readMissionDocument, readMissionPlans } from './missionDocuments';
 
 export function exportMissionText(mission: Mission): string {
   validateMission(mission);

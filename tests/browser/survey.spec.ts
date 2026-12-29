@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { testVehicles } from '../fixtures/vehicles';
 import { cpfGainKeys, isCpfRequest } from '../../shared/cpf';
 import type { CpfRequest } from '../../shared/cpf';
-import { readSurveyDocument } from '../../src/survey/surveyPlan';
+import { readSurveyDocuments } from '../../src/survey/surveyPlan';
 
 const panelFor = (page: Page) => page.getByRole('region', { name: 'Survey planner', exact: true });
 const pathsFor = (page: Page) => page.getByRole('group', { name: 'Survey paths', exact: true });
@@ -26,13 +26,19 @@ async function installSurvey(page: Page, online = true) {
   let generation = 'survey-test';
   let rejectId: string | null = null;
   const gains = new Map(testVehicles.map(vehicle => [vehicle.id, [.01, .001, .01, 1]]));
+  // Each vehicle's latched CPF fleet, as its CPF node publishes it.
+  const fleets = new Map(testVehicles.map(vehicle => [vehicle.id, { fleet: '', members: [] as string[], adjacency_matrix: [] as number[] }]));
+  let publishFleets = () => {};
   await page.routeWebSocket('ws://127.0.0.1:9090', socket => {
     const subscriptions = new Set<string>();
     const publish = () => { for (const vehicle of online ? testVehicles : []) if (subscriptions.has(`/${vehicle.id}/nav/filter/state`)) socket.send(JSON.stringify({ op: 'publish', topic: `/${vehicle.id}/nav/filter/state`, msg: vehicle.navigation })); };
+    publishFleets = () => { for (const [id, msg] of fleets) if (subscriptions.has(`/${id}/cpf/fleet`)) socket.send(JSON.stringify({ op: 'publish', topic: `/${id}/cpf/fleet`, msg })); };
     socket.onMessage(raw => {
       const request = JSON.parse(raw.toString());
-      if (request.op === 'call_service') socket.send(JSON.stringify({ op: 'service_response', id: request.id, result: true, values: { topics: online ? testVehicles.map(vehicle => `/${vehicle.id}/nav/filter/state`) : [], types: online ? testVehicles.map(() => 'farol2_interfaces/msg/NavigationState') : [] } }));
-      if (request.op === 'subscribe') { subscriptions.add(request.topic); publish(); }
+      if (request.op === 'call_service') socket.send(JSON.stringify({ op: 'service_response', id: request.id, result: true, values: online
+        ? { topics: testVehicles.flatMap(vehicle => [`/${vehicle.id}/nav/filter/state`, `/${vehicle.id}/cpf/fleet`]), types: testVehicles.flatMap(() => ['farol2_interfaces/msg/NavigationState', 'farol2_cpf/msg/CpfFleet']) }
+        : { topics: [], types: [] } }));
+      if (request.op === 'subscribe') { subscriptions.add(request.topic); publish(); publishFleets(); }
       if (request.op === 'publish') published.push(request.topic);
     });
     const timer = setInterval(publish, 1000);
@@ -50,7 +56,14 @@ async function installSurvey(page: Page, online = true) {
         const previous = gains.get(member.vehicleId)!;
         gains.set(member.vehicleId, cpfGainKeys.map((key, index) => body.gains?.[key] ?? previous[index]));
       }
-      await route.fulfill({ json: { results: body.members.map(member => ({ vehicleId: member.vehicleId, success: member.vehicleId !== rejectId, message: member.vehicleId === rejectId ? 'Path service rejected' : 'Acknowledged' })) } });
+      const fleet = body.fleet;
+      if (fleet && body.members.every(member => member.vehicleId !== rejectId)) {
+        for (const id of fleet.leave) fleets.set(id, { fleet: '', members: [], adjacency_matrix: [] });
+        for (const member of body.members) fleets.set(member.vehicleId, { fleet: fleet.name, members: body.members.map(item => item.vehicleId), adjacency_matrix: fleet.topology });
+        publishFleets();
+      }
+      await route.fulfill({ json: { results: [...body.members.map(member => ({ vehicleId: member.vehicleId, success: member.vehicleId !== rejectId, message: member.vehicleId === rejectId ? 'Path service rejected' : 'Acknowledged' })),
+        ...(fleet?.leave ?? []).map(vehicleId => ({ vehicleId, success: true, message: 'Left the fleet' }))] } });
     } else {
       const id = new URL(route.request().url()).searchParams.get('vehicle')!;
       configReads.push(id);
@@ -63,7 +76,7 @@ async function installSurvey(page: Page, online = true) {
   await expect(panel).toBeVisible();
   const minimumPreviewHeight = page.viewportSize()!.width < 700 ? 30 : 100;
   await expect.poll(async () => (await pathsFor(page).locator('polygon.mission-box').boundingBox())?.height ?? 0).toBeGreaterThan(minimumPreviewHeight);
-  return { panel, actions, configReads, published, changeSource: () => { generation = 'changed-source'; }, reject: (id: string | null) => { rejectId = id; } };
+  return { panel, actions, configReads, published, changeSource: () => { generation = 'changed-source'; }, reject: (id: string | null) => { rejectId = id; }, setGains: (id: string, values: number[]) => { gains.set(id, values); } };
 }
 
 async function assign(page: Page, count: number) {
@@ -73,7 +86,7 @@ async function assign(page: Page, count: number) {
   await expect(pathsFor(page).locator('.mission-drawing')).toHaveCount(count);
 }
 
-test('Survey designs offline, keeps the original tools intact and saves an ordinary individual JSON mission', async ({ page }) => {
+test('Survey designs offline, keeps the Mission tool intact and saves an ordinary individual JSON mission', async ({ page }) => {
   const { panel, actions, published } = await installSurvey(page, false);
   await expect(panel.getByRole('button', { name: 'Lawnmower', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await panel.getByLabel('Survey name', { exact: true }).fill('Estuary survey');
@@ -89,17 +102,13 @@ test('Survey designs offline, keeps the original tools intact and saves an ordin
   await panel.getByRole('button', { name: 'Save survey', exact: true }).click();
   const download = await downloadEvent;
   const text = await readFile((await download.path())!, 'utf8');
-  expect(readSurveyDocument(text)).toEqual(original);
+  expect(readSurveyDocuments(text)).toEqual([original]);
   expect(JSON.parse(text).missions[0].type).toBe('individual');
   await page.getByRole('button', { name: 'Mission', exact: true }).click();
   await expect(panel).toHaveCount(0);
   const mission = page.getByRole('region', { name: 'Mission design tools' });
   await mission.getByLabel('Name', { exact: true }).fill('Original mission');
   const oldMission = await page.evaluate(() => localStorage.getItem('polar-missions-v1'));
-  await page.getByRole('button', { name: 'CPF', exact: true }).click();
-  const cpf = page.getByRole('region', { name: 'Cooperative mission tool' });
-  await cpf.getByLabel('Fleet mission name', { exact: true }).fill('Original fleet');
-  const oldCpf = await page.evaluate(() => localStorage.getItem('polar-cpf-plan.v2'));
   await page.getByRole('button', { name: 'Survey', exact: true }).click();
   await expect(panel.getByLabel('Survey name', { exact: true })).toHaveValue('Estuary survey');
   expect(await saved(page)).toEqual(original);
@@ -107,7 +116,6 @@ test('Survey designs offline, keeps the original tools intact and saves an ordin
   await expect(panel.getByRole('alert')).toContainText('Unsupported');
   expect(await saved(page)).toEqual(original);
   expect(await page.evaluate(() => localStorage.getItem('polar-missions-v1'))).toBe(oldMission);
-  expect(await page.evaluate(() => localStorage.getItem('polar-cpf-plan.v2'))).toBe(oldCpf);
   await page.reload(); await page.getByRole('button', { name: 'Survey', exact: true }).click();
   await expect(panel.getByLabel('Survey name', { exact: true })).toHaveValue('Estuary survey');
   expect(actions).toHaveLength(0); expect(published).toHaveLength(0);
@@ -240,7 +248,7 @@ test('Survey keeps workflow and launch controls reachable on a narrow screen', a
   await page.screenshot({ path: '/tmp/polar-survey-mobile.png' });
 });
 
-test('switching planners retains designs but requires new uploads before either main Start action', async ({ page }) => {
+test('opening Mission keeps the survey but requires a new upload before Start', async ({ page }) => {
   const { panel, actions } = await installSurvey(page);
   await assign(page, 1);
   await panel.getByRole('button', { name: 'Review & launch', exact: false }).click();
@@ -250,19 +258,104 @@ test('switching planners retains designs but requires new uploads before either 
   await panel.getByRole('button', { name: 'Close Survey tool', exact: true }).click();
   await page.getByRole('button', { name: 'Survey', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Start survey', exact: false })).toBeEnabled();
-  await page.getByRole('button', { name: 'CPF', exact: true }).click();
-  const cpf = page.getByRole('region', { name: 'Cooperative mission tool' });
-  for (const vehicle of testVehicles.slice(0, 2)) await cpf.getByRole('checkbox', { name: vehicle.name, exact: true }).check();
-  await cpf.getByRole('button', { name: 'Upload fleet', exact: false }).click();
-  await expect(cpf.getByRole('button', { name: 'Start fleet', exact: false })).toBeEnabled();
+  await page.getByRole('button', { name: 'Mission', exact: true }).click();
   await page.getByRole('button', { name: 'Survey', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Start survey', exact: false })).toBeDisabled();
   expect(await saved(page)).toEqual(survey);
-  await page.getByRole('button', { name: 'CPF', exact: true }).click();
-  await expect(cpf.getByRole('button', { name: 'Start fleet', exact: false })).toBeDisabled();
-  expect(actions.map(action => action.action)).toEqual(['upload', 'upload']);
+  expect(actions.map(action => action.action)).toEqual(['upload']);
 });
 
+test('the fleet name is suggested and editable, and vehicles taken out of the survey leave the fleet', async ({ page }) => {
+  const { panel, actions } = await installSurvey(page);
+  await assign(page, 3);
+  await panel.getByRole('button', { name: 'Review & launch', exact: false }).click();
+  const name = panel.getByLabel('Fleet name', { exact: true });
+  await expect(name).toHaveValue('fleet1');
+  await name.fill('medusas');
+  await panel.getByRole('button', { name: 'Upload survey', exact: false }).click();
+  await expect(panel).toContainText('Survey uploaded · Ready to start');
+  expect(actions[0].fleet).toEqual({ name: 'medusas', topology: [0, 1, 1, 1, 0, 1, 1, 1, 0], leave: [] });
+  await panel.getByRole('button', { name: 'Vehicles', exact: false }).click();
+  await expect(panel.locator('.cpf-fleet-tag', { hasText: 'medusas' })).toHaveCount(3);
+  await panel.getByRole('checkbox', { name: testVehicles[2].name, exact: true }).uncheck();
+  await panel.getByRole('button', { name: 'Review & launch', exact: false }).click();
+  await panel.getByRole('button', { name: 'Upload survey', exact: false }).click();
+  await expect.poll(() => actions.length).toBe(2);
+  expect(actions[1].fleet).toEqual({ name: 'medusas', topology: [0, 1, 1, 0], leave: [testVehicles[2].id] });
+});
+
+test('dragging a vehicle reassigns lanes and requires a new upload; Escape cancels the drag', async ({ page }) => {
+  const { panel, actions } = await installSurvey(page);
+  await assign(page, 3);
+  const [first, second, third] = testVehicles.map(vehicle => vehicle.id);
+  await panel.getByRole('button', { name: 'Review & launch', exact: false }).click();
+  await panel.getByRole('button', { name: 'Upload survey', exact: false }).click();
+  await expect(panel).toContainText('Survey uploaded · Ready to start');
+  await panel.getByRole('button', { name: 'Vehicles', exact: false }).click();
+  const original = await saved(page);
+  const dragFirstToLast = async () => {
+    const last = panel.locator(`[data-cpf-vehicle="${third}"]`); await last.scrollIntoViewIfNeeded();
+    const grip = (await panel.getByRole('button', { name: `Reorder ${testVehicles[0].name}`, exact: true }).boundingBox())!, target = (await last.boundingBox())!;
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2); await page.mouse.down();
+    await page.mouse.move(grip.x + grip.width / 2, target.y + target.height / 2, { steps: 8 });
+    await expect.poll(async () => (await saved(page)).vehicleIds).toEqual([second, third, first]);
+  };
+  await dragFirstToLast();
+  await page.keyboard.press('Escape'); await page.mouse.up();
+  await expect(panel).toBeVisible(); expect(await saved(page)).toEqual(original);
+  await dragFirstToLast(); await page.mouse.up();
+  expect(await saved(page)).toEqual({ ...original, vehicleIds: [second, third, first] });
+  await panel.getByRole('button', { name: 'Review & launch', exact: false }).click();
+  await expect(panel.getByRole('button', { name: 'Start survey', exact: false })).toBeDisabled();
+  expect(actions).toHaveLength(1);
+});
+
+test('mixed fleet gains stay mixed until edited, and a rejected update keeps the edit', async ({ page }) => {
+  const { panel, actions, reject, setGains } = await installSurvey(page);
+  setGains(testVehicles[2].id, [.02, .001, .01, 1]);
+  await assign(page, 3);
+  await panel.getByRole('button', { name: 'Review & launch', exact: false }).click();
+  await panel.getByRole('button', { name: 'Tune CPF', exact: false }).click();
+  const dialog = page.getByRole('dialog', { name: 'CPF gain tuning' });
+  const correction = dialog.getByRole('spinbutton', { name: 'Progress correction', exact: true });
+  await expect(correction).toHaveAttribute('placeholder', 'Mixed'); await expect(correction).toHaveValue('');
+  await correction.fill('0.04'); reject(testVehicles[1].id);
+  await dialog.getByRole('button', { name: 'Apply to 3 vehicles', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('edits are preserved');
+  await expect(correction).toHaveValue('0.04');
+  expect(actions).toHaveLength(1);
+});
+
+test('resizing a corner keeps the opposite one in place and moves every vehicle path', async ({ page }) => {
+  const { actions } = await installSurvey(page);
+  await assign(page, 3);
+  await page.waitForTimeout(300); // Let the map finish fitting the new paths.
+  const old = await saved(page);
+  const corner = (index: number) => pathsFor(page).getByTestId(`mission-resize-${index}`);
+  const opposite = (await corner(0).boundingBox())!, handle = (await corner(7).boundingBox())!;
+  await page.mouse.move(handle.x + 5, handle.y + 5); await page.mouse.down();
+  await page.mouse.move(handle.x + 40, handle.y + 35, { steps: 6 }); await page.mouse.up();
+  await expect.poll(async () => (await saved(page)).reference.width).toBeGreaterThan(old.reference.width);
+  const anchored = (await corner(0).boundingBox())!;
+  expect(anchored.x).toBeCloseTo(opposite.x, 0); expect(anchored.y).toBeCloseTo(opposite.y, 0);
+  await expect(pathsFor(page).locator('.mission-drawing')).toHaveCount(3);
+  expect(actions).toHaveLength(0);
+});
+
+test('the Survey window moves by its header, stays on screen and remembers its position', async ({ page }) => {
+  const { panel } = await installSurvey(page);
+  const initial = (await panel.boundingBox())!;
+  const grip = (await panel.getByRole('button', { name: 'Move survey planner', exact: true }).boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2); await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2 + 450, grip.y + grip.height / 2 + 70, { steps: 8 }); await page.mouse.up();
+  const moved = (await panel.boundingBox())!;
+  expect(moved.x - initial.x).toBeGreaterThan(400);
+  expect(moved.y + moved.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await page.reload(); await page.getByRole('button', { name: 'Survey', exact: true }).click();
+  expect((await panel.boundingBox())!.x).toBeCloseTo(moved.x, 0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => { const box = (await panel.boundingBox())!; return box.x + box.width; }).toBeLessThanOrEqual(390);
+});
 
 test('multiple named surveys retain their vehicles, remain faded on the map, and reopen by clicking a path', async ({ page }) => {
   const { panel, actions, published } = await installSurvey(page);

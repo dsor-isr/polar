@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { newCpfReference } from '../src/cpf/cpfPlan';
 import { changePreset, distance, regenerate, rotate } from '../src/missions/missions';
 import { missionDocument, readMissionPlans } from '../src/missions/missionDocuments';
-import { generateSurveyPaths, mirrorSurveyHorizontally, readSurveyDocument, readSurveyDocuments, rotateSurvey90, surveyDocument, surveyWorkspaceDocument } from '../src/survey/surveyPlan';
+import { generateSurveyPaths, mirrorSurveyHorizontally, readSurveyDocuments, rotateSurvey90, surveyDocument, surveyWorkspaceDocument } from '../src/survey/surveyPlan';
 import { appendSurveys, readLegacySurvey, readSurveyWorkspace } from '../src/survey/surveyWorkspace';
 import type { Mission, PathSegment, Point2 } from '../src/missions/missions';
 
@@ -38,7 +38,7 @@ test('Survey saves the existing individual or CPF JSON format and restores names
     const decoded = readMissionPlans(text);
     assert.equal(decoded.cpfPlans.length, vehicleIds.length > 1 ? 1 : 0);
     assert.equal(decoded.missions.length, vehicleIds.length > 1 ? 0 : 1);
-    assert.deepEqual(readSurveyDocument(text), plan);
+    assert.deepEqual(readSurveyDocuments(text), [plan]);
   }
 });
 
@@ -46,18 +46,17 @@ test('a solo imported route can have sharp joins; adding a cooperative vehicle r
   const reference = changePreset(newCpfReference(-9.1, 38.7), 'star');
   const plan = { reference, vehicleIds: ['yellow0'], spacingM: 10 };
   assert.equal(generateSurveyPaths(plan).length, 1);
-  assert.deepEqual(readSurveyDocument(surveyDocument(plan)), plan);
+  assert.deepEqual(readSurveyDocuments(surveyDocument(plan)), [plan]);
   assert.throws(() => generateSurveyPaths({ ...plan, vehicleIds: ['yellow0', 'red2'] }), /smooth turns/);
-  assert.deepEqual(readSurveyDocument(surveyDocument({ ...plan, vehicleIds: [] })).reference, reference);
+  assert.deepEqual(readSurveyDocuments(surveyDocument({ ...plan, vehicleIds: [] }))[0].reference, reference);
 });
 
-test('Survey rejects ambiguous imports, legacy tasks and invalid fleet geometry instead of dropping design data', () => {
+test('Survey rejects empty imports, legacy tasks and invalid fleet geometry instead of dropping design data', () => {
   const reference = newCpfReference(-9.1, 38.7);
-  assert.throws(() => readSurveyDocument(missionDocument([])), /one individual or cooperative mission/);
-  assert.throws(() => readSurveyDocument(missionDocument([reference, { ...reference, id: 'another' } ])), /one individual or cooperative mission/);
+  assert.throws(() => readSurveyDocuments(missionDocument([])), /no surveys/);
   assert.throws(() => generateSurveyPaths({ reference, vehicleIds: ['yellow0', 'red2', 'black1'], spacingM: 30 }), /spacing is too large/);
   assert.throws(() => generateSurveyPaths({ reference: { ...reference, formation: [{ vehicle: 1, along: 0, across: 5 }] }, vehicleIds: ['yellow0'], spacingM: 10 }), /legacy formations/);
-  assert.throws(() => readSurveyDocument('{"format":"polar-missions","version":99,"missions":[]}'), /Unsupported/);
+  assert.throws(() => readSurveyDocuments('{"format":"polar-missions","version":99,"missions":[]}'), /Unsupported/);
 });
 
 test('a survey workspace migrates the previous draft and adds imported copies without replacing geometry, names or assignments', () => {

@@ -584,13 +584,8 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .cpf-tool button:hover:not(:disabled) { background: #2b4147; }
 .cpf-tool button:disabled, .cpf-tool select:disabled, .cpf-tool input:disabled { opacity: .4; cursor: default; }
 .cpf-tool input { accent-color: #a5e2c6; }
-.cpf-design label { display: flex; flex-direction: column; gap: 6px; color: #9aabb2; font-size: 10px; min-width: 0; }
-.cpf-design input, .cpf-design select { width: 100%; min-width: 0; }
-.cpf-design .cpf-template { font-size: 11px; }.cpf-template select { font-size: 13px; }
 .cpf-design-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
 .cpf-design-fields input { font: 12px 'IBM Plex Mono', monospace; }
-.cpf-placement { display: flex; gap: 8px; }.cpf-placement button { font-size: 10px; }
-.cpf-tool .cpf-design-hint { color: #7f969f; font-size: 10px; margin: 10px 0 18px; }
 .cpf-section-title { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid #34464f; padding-top: 14px; margin-bottom: 7px; }
 .cpf-section-title h3 { margin: 0; font-size: 12px; font-weight: 500; }.cpf-section-title > span { color: #8c9fa8; font-size: 10px; }
 .cpf-member { padding: 10px 0; border-bottom: 1px solid #293d45; }
@@ -613,14 +608,7 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .cpf-topology { border-collapse: collapse; font-size: 10px; }.cpf-topology th { max-width: 72px; padding: 3px 6px; overflow: hidden; color: #9aabb2; font-weight: 400; text-align: left; text-overflow: ellipsis; white-space: nowrap; }.cpf-topology thead th { text-align: center; }.cpf-topology td { padding: 3px 6px; text-align: center; }
 .cpf-matrix { overflow: auto; margin: 12px 0; }.cpf-matrix > div { display: flex; gap: 10px; align-items: center; white-space: nowrap; font-size: 10px; }.cpf-matrix label { display: inline-flex; gap: 3px; align-items: center; }
 .cpf-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }.cpf-actions button { font-size: 10px; }
-.cpf-footer { flex-shrink: 0; padding: 12px 18px; border-top: 1px solid #40565f; background: #192a31; }
-.cpf-plan-status { color: #9aabb2; font-size: 10px; min-height: 15px; margin-bottom: 9px; }
-.cpf-primary-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-.cpf-primary-actions button { min-height: 39px; font-size: 12px; }
-.cpf-primary-actions .cpf-upload { border-color: #71968a; color: #b9e8d4; }.cpf-primary-actions .cpf-start { background: #a5e2c6; border-color: #a5e2c6; color: #122a22; font-weight: 600; }
-.cpf-footer-bottom { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin-top: 10px; }.cpf-footer-bottom button { color: #f0aca5; font-size: 10px; padding: 4px 7px; }.cpf-footer-bottom small { color: #7f969f; font-size: 9px; text-align: right; max-width: 165px; }
-@media (max-width: 700px) { .cpf-tool { top: auto; bottom: 12px; left: 12px; width: calc(100% - 24px); max-width: none; max-height: 53%; }.cpf-heading { padding: 10px 14px; }.cpf-heading h2 { font-size: 14px; }.cpf-eyebrow { display: none; }.cpf-content { padding: 0 14px 12px; }.cpf-footer { padding: 10px 14px; }.cpf-vehicle-menu > div { left: 14px; right: 14px; } }
-.cpf-footer-bottom .cpf-tune { color: #a5e2c6; }
+@media (max-width: 700px) { .cpf-tool { top: auto; bottom: 12px; left: 12px; width: calc(100% - 24px); max-width: none; max-height: 53%; }.cpf-heading { padding: 10px 14px; }.cpf-heading h2 { font-size: 14px; }.cpf-eyebrow { display: none; }.cpf-content { padding: 0 14px 12px; }.cpf-vehicle-menu > div { left: 14px; right: 14px; } }
 .cpf-gains-dialog { width: 470px; max-width: calc(100vw - 28px); max-height: calc(100dvh - 28px); overflow-y: auto; padding: 22px; background: #152026; color: #d3e0e5; border: 1px solid #647c84; border-radius: 9px; box-shadow: 0 16px 70px #0009; }
 .cpf-gains-dialog::backdrop { background: #081216a6; }
 .cpf-gains-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }.cpf-gains-heading h2 { margin: 5px 0 0; font-size: 21px; font-weight: 500; }
@@ -646,11 +634,6 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .cpf-reorder-placeholder { width: 15px; flex-shrink: 0; }
 .cpf-member.is-reordering { background: #2a463e; border-radius: 4px; outline: 1px solid #78af98; }
 .cpf-member.is-reordering .cpf-reorder-grip { color: #b7ecd5; }
-.cpf-file-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 14px 0 18px; }
-.cpf-file-actions > input:not([type=file]) { flex: 1 1 100px; width: 0; min-width: 80px; padding: 7px 9px; border: 1px solid #40565f; border-radius: 4px; background: #1b2b32; color: #d3e0e5; font: inherit; font-size: 12px; }
-.cpf-file-actions > input:focus-visible { outline: 1px solid #a5e2c6; outline-offset: 1px; }
-.cpf-file-actions > button { font-size: 10px; }
-.cpf-tool .cpf-file-message { margin: -5px 0 15px; color: #a5e2c6; font-size: 10px; overflow-wrap: anywhere; }
 
 .window-resize-handles { display: contents; }
 button.window-resize-handle { position: absolute; z-index: 5; margin: 0; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: #8199a3; touch-action: none; user-select: none; }

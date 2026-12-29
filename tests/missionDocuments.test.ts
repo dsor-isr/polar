@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { webcrypto } from 'node:crypto';
-import { missionDocument, readCpfMissionDocument, readMissionDocument, readMissionPlans } from '../src/missions/missionDocuments';
+import { missionDocument, readMissionDocument, readMissionPlans } from '../src/missions/missionDocuments';
 import { generateCpfFleet, newCpfReference } from '../src/cpf/cpfPlan';
 import type { CpfPlan } from '../src/cpf/cpfPlan';
 
@@ -14,7 +14,7 @@ const fleet = (): CpfPlan => ({
 test('CPF JSON restores exact reference geometry and vehicle lanes, reproducing all upload paths', () => {
   const plan = fleet();
   const text = missionDocument([], [plan]);
-  const loaded = readCpfMissionDocument(text);
+  const loaded = readMissionPlans(text).cpfPlans[0];
   assert.deepEqual(loaded, plan);
   assert.deepEqual(generateCpfFleet(loaded), generateCpfFleet(plan));
   const data = JSON.parse(text);
@@ -27,13 +27,13 @@ test('CPF JSON restores exact reference geometry and vehicle lanes, reproducing 
   assert.ok(data.missions[0].reference.segments.every((segment: Record<string, unknown>) => segment.vehicle === undefined));
   // Record order in the file is independent of the actual lane assignments.
   data.missions[0].assignments.reverse();
-  assert.deepEqual(readCpfMissionDocument(JSON.stringify(data)), plan);
+  assert.deepEqual(readMissionPlans(JSON.stringify(data)).cpfPlans[0], plan);
 });
 
 test('custom CPF geometry and per-section speed edits survive independently of preset regeneration', () => {
   const plan = fleet();
   plan.reference = { ...plan.reference, preset: 'custom', segments: plan.reference.segments.map((section, index) => ({ ...section, speed: .2 + index * .07 })) };
-  const loaded = readCpfMissionDocument(missionDocument([], [plan]));
+  const loaded = readMissionPlans(missionDocument([], [plan])).cpfPlans[0];
   assert.deepEqual(generateCpfFleet(loaded), generateCpfFleet(plan));
 });
 
@@ -57,26 +57,24 @@ test('duplicate, missing, fractional or unsafe CPF assignments and invalid offse
     Array.from({ length: 17 }, (_, lane) => ({ vehicleId: `v${lane}`, lane })),
   ]) {
     const data = JSON.parse(text); data.missions[0].assignments = assignments;
-    assert.throws(() => readCpfMissionDocument(JSON.stringify(data)));
+    assert.throws(() => readMissionPlans(JSON.stringify(data)));
   }
   for (const spacing of [0, -1, null, '10', 100]) {
     const data = JSON.parse(text); data.missions[0].spacingM = spacing;
-    assert.throws(() => readCpfMissionDocument(JSON.stringify(data)));
+    assert.throws(() => readMissionPlans(JSON.stringify(data)));
   }
   const data = JSON.parse(text); data.missions[0].reference.segments[0].end = [NaN, 0];
-  assert.throws(() => readCpfMissionDocument(JSON.stringify(data)));
+  assert.throws(() => readMissionPlans(JSON.stringify(data)));
 });
 
 test('mission file readers reject wrong tool, unknown versions/types and oversized files without dropping entries', () => {
-  const plan = fleet(), individual = missionDocument([plan.reference]), cpf = missionDocument([], [plan]);
-  assert.throws(() => readMissionDocument(cpf), /CPF tool/);
-  assert.throws(() => readCpfMissionDocument(individual), /Mission tool/);
+  const plan = fleet(), cpf = missionDocument([], [plan]);
+  assert.throws(() => readMissionDocument(cpf), /Survey/);
   const other = { ...plan, reference: { ...plan.reference, id: 'other' } };
   const mixed = missionDocument([other.reference], [plan]);
   assert.equal(readMissionPlans(mixed).missions.length, 1);
   assert.equal(readMissionPlans(mixed).cpfPlans.length, 1);
   assert.throws(() => readMissionDocument(mixed));
-  assert.throws(() => readCpfMissionDocument(mixed));
   assert.throws(() => missionDocument([], [plan, plan]), /duplicate IDs/);
   assert.throws(() => readMissionPlans(JSON.stringify({ format: 'polar-missions', version: 3, missions: [] })));
   assert.throws(() => readMissionPlans(JSON.stringify({ format: 'polar-missions', version: 2, missions: [{ type: 'unknown' }] })));

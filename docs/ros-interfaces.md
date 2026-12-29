@@ -67,9 +67,9 @@ Subscriptions request at most 10 Hz with a queue of 1 (1 Hz for `/simulation/sta
 | `path_following/Set<Method>` | `std_srvs/srv/Trigger` | Server | Select a method, e.g. `SetIlos` |
 | `path_following/UpdateGains` | `farol2_path_following/srv/UpdateGainsPF` | Server | Path-following gains |
 | `path_following/ResetVT` | `farol2_path_following/srv/ResetVT` | Server | Reset virtual target |
-| `ResetPath` | `farol2_planning/srv/ResetPath` | Server | CPF / Survey upload |
-| `SpawnLinePath`, `SpawnArc2DPath` | `farol2_planning/srv/SpawnLine`, `SpawnArc2D` | Server | CPF / Survey upload |
-| `SetConstVdVehicle` | `farol2_planning/srv/SetConstSpeed` | Server | CPF / Survey upload |
+| `ResetPath` | `farol2_planning/srv/ResetPath` | Server | Survey upload |
+| `SpawnLinePath`, `SpawnArc2DPath` | `farol2_planning/srv/SpawnLine`, `SpawnArc2D` | Server | Survey upload |
+| `SetConstVdVehicle` | `farol2_planning/srv/SetConstSpeed` | Server | Survey upload |
 | `cpf/SetFleet` | `farol2_cpf/srv/SetFleet` | Server | Put the vehicle in a fleet, change the fleet's topology, or leave (empty name) |
 | `cpf/Start`, `cpf/Stop` | `std_srvs/srv/Trigger` | Server | CPF start/stop |
 | `cpf/get_parameters` | `rcl_interfaces/srv/GetParameters` | Server | Read CPF gains |

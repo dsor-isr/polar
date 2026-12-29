@@ -4,7 +4,7 @@ Polar reads and writes two formats:
 
 | Format | Written by | Read by |
 | --- | --- | --- |
-| **Polar JSON** (`*.json`) | Mission **Save Polar**, CPF **Save JSON**, Survey **Save survey** / **Save workspace** | All three planners |
+| **Polar JSON** (`*.json`) | Mission **Save Polar**, Survey **Save survey** / **Save workspace** | Mission and Survey |
 | **Ponte text, version 3** (`*.txt`) | Mission **Export mission text** | Mission **Import** |
 
 Use Polar JSON when you want to keep editing a design later. The text format stores only the generated geometry, so a preset loses its recipe (for example, its leg count).
@@ -30,7 +30,7 @@ Use Polar JSON when you want to keep editing a design later. The text format sto
 - In a `cpf` entry, `assignments` maps each ROS namespace to a lane, numbered `0 … N−1` from right to left in the initial direction of travel. Each lane is offset `(lane − (N−1)/2) × spacingM` to the left of the reference path.
 - Limits: 2 MB per file, 100 entries, 16 vehicles per CPF entry.
 
-The Mission tool rejects files containing CPF entries, and the CPF tool accepts exactly one CPF entry. Survey accepts any mix and imports each entry as a separate survey. Files from earlier Polar releases (version 1) can still be read.
+The Mission tool rejects files containing CPF entries. Survey accepts any mix and imports each entry as a separate survey. Files from earlier Polar releases (version 1) can still be read.
 
 ## Ponte text (version 3)
 

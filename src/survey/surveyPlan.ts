@@ -55,16 +55,3 @@ export function readSurveyDocuments(text: string): CpfPlan[] {
   result.forEach(generateSurveyPaths);
   return result;
 }
-
-export function readSurveyDocument(text: string): CpfPlan {
-  const plans = readMissionPlans(text);
-  if (plans.missions.length + plans.cpfPlans.length !== 1) throw new Error('Load one individual or cooperative mission at a time.');
-  const mission = plans.missions[0];
-  const plan = plans.cpfPlans[0] ?? {
-    reference: { ...mission, vehicleId: '' },
-    vehicleIds: mission.vehicleId ? [mission.vehicleId] : [],
-    spacingM: 10,
-  };
-  generateSurveyPaths(plan);
-  return plan;
-}

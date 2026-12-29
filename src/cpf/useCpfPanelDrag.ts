@@ -12,7 +12,7 @@ function readPosition(storageKey: string): Position | null {
   return null;
 }
 
-export function useCpfPanelDrag(panelRef: RefObject<HTMLElement | null>, active: boolean, storageKey = 'polar-cpf-panel-position.v1') {
+export function useCpfPanelDrag(panelRef: RefObject<HTMLElement | null>, active: boolean, storageKey: string) {
   const [position, setPosition] = useState<Position | null>(() => readPosition(storageKey));
   const [moving, setMoving] = useState(false);
   const drag = useRef<{ pointerId: number; element: HTMLElement; clientX: number; clientY: number; start: Position; original: Position | null } | null>(null);

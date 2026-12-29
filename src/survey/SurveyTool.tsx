@@ -26,8 +26,8 @@ export function SurveyTool({ map, active, hidePaths, vehicles, missions, selecte
   useEffect(() => { contentRef.current?.scrollTo({ top: 0 }); }, [step, active]);
   const fileMode = useRef<'import' | 'workspace'>('import');
   const library = useSurveyWorkspace({ map, active, vehicles, selectedVehicleId });
-  const planner = usePathPlanner({ map, active, vehicles, onClose, positionKey: 'polar-survey-panel-position.v1', allowSingleVehicle: true,
-    invalidateUploads: hidePaths, planState: { plan: library.plan, setPlan: library.setPlan }, onImportPlans: text => library.importPlans(text, fileMode.current === 'workspace') });
+  const planner = usePathPlanner({ map, active, vehicles, onClose, invalidateUploads: hidePaths,
+    plan: library.plan, setPlan: library.setPlan, onImportPlans: text => library.importPlans(text, fileMode.current === 'workspace') });
   const { plan, generated, busy, selected, signature, cooperative, fleet, uploaded, allUploaded } = planner;
   useEffect(() => { planner.resetFleet(); planner.setError(null); planner.setTuning(false); }, [plan?.reference.id]);
   const transformSelected = (kind: 'rotate' | 'mirror') => {

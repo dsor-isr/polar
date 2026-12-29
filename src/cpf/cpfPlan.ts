@@ -2,7 +2,6 @@ import { createMission, distance, regenerate } from '../missions/missions';
 import type { Mission, PathSegment, Point2 } from '../missions/missions';
 import { validateMission } from '../missions/missionValidation';
 
-export const cpfPresets = ['lawnmower', 'lawnmower-inverted', 'racetrack', 'circle', 'eight'] as const;
 export type CpfPlan = { reference: Mission; vehicleIds: string[]; spacingM: number };
 
 export function newCpfReference(longitude: number, latitude: number): Mission {
