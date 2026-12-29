@@ -6,6 +6,7 @@ const V = '/magicelectric0';
 type Message = Record<string, unknown> & { topic?: string; msg?: Record<string, unknown> };
 
 async function setup(page: Page, { supported = true } = {}) {
+  let headingDeg = 355;
   let server: WebSocketRoute;
   const messages: Message[] = [];
   const ids = ['magicelectric0', 'mred1'];
@@ -17,7 +18,7 @@ async function setup(page: Page, { supported = true } = {}) {
     let tick = 0;
     live = setInterval(() => ids.forEach((id, index) => {
       const navigation = testVehicles[index].navigation!;
-      send(`/${id}/nav/filter/state`, { ...navigation, header: { ...navigation.header, stamp: { sec: ++tick, nanosec: 0 } } });
+      send(`/${id}/nav/filter/state`, { ...navigation, attitude: { ...navigation.attitude, yaw: headingDeg }, header: { ...navigation.header, stamp: { sec: ++tick, nanosec: 0 } } });
     }), 500);
     socket.onClose(() => clearInterval(live));
     socket.onMessage((raw) => {
@@ -25,8 +26,8 @@ async function setup(page: Page, { supported = true } = {}) {
       messages.push(request);
       const answer = (values: object) => socket.send(JSON.stringify({ op: 'service_response', id: request.id, result: true, values }));
       if (request.service === '/rosapi/topics') {
-        answer({ topics: [...ids.map((id) => `/${id}/nav/filter/state`), `${V}/pause_status`],
-          types: [...ids.map(() => 'farol2_interfaces/msg/NavigationState'), 'std_msgs/msg/Bool'] });
+        answer({ topics: [...ids.map((id) => `/${id}/nav/filter/state`), `${V}/pause_status`, `${V}/inner_loop/status`],
+          types: [...ids.map(() => 'farol2_interfaces/msg/NavigationState'), 'std_msgs/msg/Bool', 'farol2_inner_loop/msg/InnerLoopStatus'] });
       } else if (request.service === '/rosapi/services') answer({ services: [`${V}/unpause`] });
       else if (request.service === '/rosapi/subscribers') answer({ subscribers: supported ? [`${V}/actuator_allocation`] : [] });
       else if (request.service === `${V}/unpause`) answer({ success: true, message: 'ok' });
@@ -47,15 +48,17 @@ async function setup(page: Page, { supported = true } = {}) {
     telemetry, panel, send, messages, disconnect: () => server.close({ code: 1011, reason: 'Pre-check disconnect' }),
     start: panel.getByRole('button', { name: 'Start pre-check' }), end: panel.getByRole('button', { name: 'End pre-check' }),
     rudder: panel.getByRole('region', { name: 'Rudder', exact: true }), propellers: panel.getByRole('region', { name: 'Propellers', exact: true }),
+    innerLoop: panel.getByRole('region', { name: 'Inner loop', exact: true }), turnTo: (deg: number) => { headingDeg = deg; },
     // Holds the button of a card until the returned function is called.
-    hold: async (card: 'Rudder' | 'Propellers', preset?: string) => {
+    hold: async (card: 'Rudder' | 'Propellers' | 'Inner loop', preset?: string) => {
       const region = panel.getByRole('region', { name: card, exact: true });
       if (preset) await region.getByRole('button', { name: preset, exact: true }).click();
-      await region.getByRole('button', { name: /^Hold to send/ }).hover();
+      await region.getByRole('button', { name: /^Hold to/ }).hover();
       await page.mouse.down();
       return () => page.mouse.up();
     },
     check: (label: string) => panel.getByRole('listitem').filter({ hasText: label }),
+    surge: () => sent('/inner_loop/ref/velocity'), heading: () => sent('/inner_loop/ref/attitude'),
     mission: () => sent('/mission_status').map((msg) => msg!.data),
     rpm: () => sent('/allocation/pre_check/rpm').map((msg) => msg!.rpm), angle: () => sent('/allocation/pre_check/control_surface_angle').map((msg) => msg!.angle),
   };
@@ -195,6 +198,71 @@ test('propellers stop on release, on lost focus and on key release', async ({ pa
   await running();
   await page.keyboard.up(' ');
   await stopped();
+});
+
+test('the inner loop gets surge and heading only while its button is held', async ({ page }) => {
+  const peer = await setup(page);
+  peer.send(`${V}/pause_status`, { data: false });
+  await peer.start.click();
+  const button = peer.innerLoop.getByRole('button', { name: /^(Hold|Sending)/ });
+  await expect(peer.innerLoop).toContainText('not reporting its status');
+  await expect(button).toBeDisabled();
+  // Holding a speed while moored would wind the propellers up.
+  peer.send(`${V}/inner_loop/status`, { velocity_mode: 'velocity_water_2d', attitude_reference_mode: 'attitude' });
+  await expect(peer.innerLoop).toContainText('open-loop surge');
+  await expect(button).toBeDisabled();
+  peer.send(`${V}/inner_loop/status`, { velocity_mode: 'open_loop', attitude_reference_mode: 'attitude' });
+  await expect(button).toBeEnabled();
+  await expect(peer.innerLoop.getByLabel('Heading', { exact: true })).toHaveText('355.0° / —°');
+  await peer.innerLoop.getByRole('group', { name: 'Surge reference' }).getByRole('button', { name: '+30' }).click();
+  await peer.innerLoop.getByRole('group', { name: 'Heading change reference' }).getByRole('spinbutton').fill('10');
+  await page.waitForTimeout(250);
+  expect([peer.surge(), peer.heading(), peer.mission()]).toEqual([[], [], [9]]);
+
+  const release = await peer.hold('Inner loop');
+  await expect.poll(() => peer.heading().length).toBeGreaterThan(4);
+  // The heading target is fixed when the button is pressed, and wraps through north.
+  expect(peer.surge().at(-1)).toEqual({ x: .3, y: 0, z: 0 });
+  expect(peer.heading().at(-1)).toEqual({ x: 0, y: 0, z: 5 });
+  expect(peer.mission()).toEqual([9, 10]);
+  // The references are already there when the inner loop starts.
+  const order = peer.messages.filter(({ op }) => op === 'publish').map(({ topic, msg }) => [topic, msg?.data]);
+  expect(order.findIndex(([, data]) => data === 10)).toBeGreaterThan(order.findIndex(([topic]) => topic === `${V}/inner_loop/ref/attitude`));
+  expect([peer.rpm(), peer.angle()]).toEqual([[], []]);
+  await page.waitForTimeout(600);
+  peer.send(`${V}/allocation/rpm_command`, { rpm: [660, 660] });
+  peer.send(`${V}/allocation/control_surface_angle`, { angle: [48] });
+  peer.send(`${V}/sensor/thruster_rpm`, { rpm: [655, 650] });
+  peer.send(`${V}/sensor/control_surface_angle`, { angle: [29] });
+  await expect(peer.innerLoop.getByLabel('Inner loop port RPM')).toHaveText('660 / 655');
+  await expect(peer.check('Surge command turns both propellers')).toContainText('passed');
+  await expect(peer.check('Heading command turns the rudder')).toContainText('passed');
+  await expect(peer.check('The boat turns to the new heading')).toContainText('not yet');
+  await page.screenshot({ path: '/tmp/polar-pre-checks-inner-loop.png' });
+  peer.turnTo(4);
+  await expect(peer.check('The boat turns to the new heading')).toContainText('passed');
+  expect(peer.heading().at(-1)).toEqual({ x: 0, y: 0, z: 5 });
+
+  await release();
+  await expect.poll(() => peer.mission()).toEqual([9, 10, 9]);
+  expect(peer.surge().at(-1)).toEqual({ x: 0, y: 0, z: 0 });
+  const count = peer.surge().length;
+  await page.waitForTimeout(300);
+  expect(peer.surge()).toHaveLength(count);
+  await expect(peer.panel.getByRole('button', { name: 'End pre-check' })).toBeVisible();
+
+  // A lever takeover stops it, and leaving the tab with the button held goes straight to idle.
+  await peer.hold('Inner loop');
+  await expect.poll(() => peer.mission().at(-1)).toBe(10);
+  peer.send(`${V}/pause_status`, { data: true });
+  await expect.poll(() => peer.mission()).toEqual([9, 10, 9, 10, 9]);
+  await page.mouse.up();
+  peer.send(`${V}/pause_status`, { data: false });
+  await peer.hold('Inner loop');
+  await expect.poll(() => peer.mission().at(-1)).toBe(10);
+  await peer.telemetry.getByRole('button', { name: 'Navigation', exact: true }).evaluate((tab: HTMLButtonElement) => tab.click());
+  await expect.poll(() => peer.mission().slice(-2)).toEqual([10, 0]);
+  await page.mouse.up();
 });
 
 test('a lost connection ends it and nothing is sent again after reconnecting', async ({ page }) => {

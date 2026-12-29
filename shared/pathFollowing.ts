@@ -23,7 +23,7 @@ export const pfMethods: readonly PfMethod[] = [
 ];
 
 export function missionStatusName(value: number | null): string {
-  return value === null ? '—' : `${value === 0 ? 'Idle' : value === 4 ? 'Waypoint' : value === 6 ? 'Path following' : value === 9 ? 'Pre-check' : 'Unknown mode'} · ${value}`;
+  return value === null ? '—' : `${value === 0 ? 'Idle' : value === 4 ? 'Waypoint' : value === 6 ? 'Path following' : value === 9 ? 'Pre-check' : value === 10 ? 'Inner loop check' : 'Unknown mode'} · ${value}`;
 }
 export function parseMissionStatus(input: unknown): number | null {
   return isRecord(input) && Number.isInteger(input.data) && Number(input.data) >= -128 && Number(input.data) <= 127 ? Number(input.data) : null;

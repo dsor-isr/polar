@@ -205,7 +205,7 @@ export function VehicleTelemetry({ vehicle, onClose, status, now, pinned, zIndex
         {expanded && tab === 'path-following' && <PathFollowingPanel vehicleId={vehicle.id} vehicleName={vehicle.name} />}
         {expanded && tab === 'camera' && <VehicleCameraView expanded />}
         {expanded && tab === 'pre-checks' && <PreChecksPanel vehicleId={vehicle.id} link={preCheckLink} connected={canStop} live={telemetryLive} now={now}
-          pauseStatus={pauseStatus} knownMissionStatus={missionStatus} wasPausedHere={wasPausedHere} onUnpause={() => setUnpauseOpen(true)} />}
+          pauseStatus={pauseStatus} headingDeg={telemetryLive && navigation && Number.isFinite(navigation.attitude.yaw) ? navigation.attitude.yaw : null} innerLoopStatus={vehicle.innerLoopStatus} knownMissionStatus={missionStatus} wasPausedHere={wasPausedHere} onUnpause={() => setUnpauseOpen(true)} />}
       </div>
       {unpauseOpen && pauseStatus && <UnpauseDialog vehicleName={vehicle.name} pauseStatus={pauseStatus} missionStatus={missionStatus} connected={canStop}
         onClose={() => setUnpauseOpen(false)} onPause={pause} onUnpause={onUnpause} />}

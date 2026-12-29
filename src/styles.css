@@ -371,6 +371,7 @@ output { font: 12px 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nu
 .pre-check-card dd { margin: 0; font-family: 'IBM Plex Mono', monospace; }
 .pre-check-form fieldset { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .pre-check-form label, .pre-check-propellers { display: flex; flex-direction: column; gap: 6px; color: #9aabb2; font-size: 11px; }
+.pre-check-form fieldset + fieldset { margin-top: 10px; }
 .pre-check-propellers { margin-bottom: 10px; }
 .pre-check-form input { width: 96px; padding: 6px 8px; border: 1px solid #40545e; border-radius: 4px; background: #19292f; color: #e6ecee; font: 13px 'IBM Plex Mono', monospace; }
 .pre-check-form input:disabled { opacity: .4; }
