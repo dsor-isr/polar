@@ -15,6 +15,7 @@ Two components connect to rosbridge:
 | --- | --- | --- |
 | `/rosapi/topics` | Browser, Server | Every 3 s |
 | `/rosapi/services` | Server (path-following services), Browser (which vehicles can pause) | Every 3 s |
+| `/rosapi/subscribers` | Browser: does this Farol2 have the pre-check mode? | On **Start pre-check** |
 
 ## Subscribed topics
 
@@ -25,7 +26,9 @@ Two components connect to rosbridge:
 | `/<vehicle>/inner_loop/ref/{velocity,attitude,angular_velocity}` | `geometry_msgs/msg/Vector3` | Browser, Server | Reference values |
 | `/<vehicle>/inner_loop/ref/{depth,altitude}` | `std_msgs/msg/Float32` | Browser, Server | Reference values |
 | `/<vehicle>/planning/vertical_status` | `farol2_planning/msg/VerticalManagerStatus` | Browser | Dive / Surface state |
-| `/<vehicle>/mission_status` | `std_msgs/msg/Int8` | Server | Mission mode: 0 idle, 4 waypoint, 6 path following |
+| `/<vehicle>/mission_status` | `std_msgs/msg/Int8` | Server, Browser (Pre-checks tab) | Mission mode: 0 idle, 4 waypoint, 6 path following, 9 pre-check |
+| `/<vehicle>/sensor/thruster_rpm` | `farol2_interfaces/msg/ThrusterRPM` | Browser (Pre-checks tab) | Measured RPM, port then starboard |
+| `/<vehicle>/sensor/control_surface_angle` | `farol2_interfaces/msg/ControlSurfaceAngle` | Browser (Pre-checks tab) | Measured rudder angle, degrees |
 | `/<vehicle>/pause_status` | `std_msgs/msg/Bool` | Browser | `true` paused, `false` unpaused. Used only for vehicles with an `unpause` service |
 | `/<vehicle>/cpf/fleet` | `farol2_cpf/msg/CpfFleet` | Browser | The vehicle's CPF fleet: name, members, topology |
 | `/<vehicle>/path_following/debug` | `farol2_path_following/msg/PFDebug` | Server | Path-following plots |
@@ -37,7 +40,10 @@ Subscriptions request at most 10 Hz with a queue of 1 (1 Hz for `/simulation/sta
 
 | Topic | Type | Sent when |
 | --- | --- | --- |
-| `/<vehicle>/mission_status` | `std_msgs/msg/Int8` `{data: 0}` | **Stop** |
+| `/<vehicle>/mission_status` | `std_msgs/msg/Int8` `{data: 0}` | **Stop**, and when a pre-check ends |
+| `/<vehicle>/mission_status` | `std_msgs/msg/Int8` `{data: 9}` | **Start pre-check** |
+| `/<vehicle>/allocation/pre_check/rpm` | `farol2_interfaces/msg/ThrusterRPM` | 10 Hz while the propeller button is held in a pre-check, then one zero |
+| `/<vehicle>/allocation/pre_check/control_surface_angle` | `farol2_interfaces/msg/ControlSurfaceAngle` | 10 Hz while the rudder button is held in a pre-check, then the measured angle once |
 | `/<vehicle>/pause_status` | `std_msgs/msg/Bool` `{data: true}` | **Pause** |
 | `/<vehicle>/addons/Mission_String` | `std_msgs/msg/String` (Ponte v3 text) | Mission tool **Upload & start**. The vehicle starts following immediately. |
 

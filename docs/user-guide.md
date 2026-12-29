@@ -50,6 +50,7 @@ Use the **expand** button in the window's toolbar for more detail:
 | Path following | Cross-track error, along-track error, heading and path progress for the current or latest run, with Start/Stop, method selection and gain tuning |
 | Navigation | Every field of the navigation message |
 | Camera | Placeholder; not connected yet |
+| Pre-checks | Test the rudder, the propellers and the lever takeover before a mission. Magicelectric only, see [below](#pre-checks) |
 
 Plot history is collected by the GCS server, so it keeps recording when no window is open and every operator sees the same data. Click a plot's ⛶ button to inspect it: drag a box to zoom, Shift+drag or middle-drag to pan, scroll to zoom, and use **Back**, **Fit data** or **Reset view** to navigate. Press Escape to close.
 
@@ -68,6 +69,19 @@ Plot history is collected by the GCS server, so it keeps recording when no windo
 | **Surface** | Replaces Dive while a dive is active. Returns to zero depth; horizontal motion continues. | ROS connected |
 | **PID tuning** | Expanded → Inner loops → **Tune** | GCS server connected. Changes last until the inner-loop node restarts and are not saved to YAML. |
 | **Path following** | Expanded → Path following | Change the method only when PF is not running; tune gains only while it runs |
+
+### Pre-checks
+
+For the magicelectric, moored, with the propellers and rudder clear and someone at the levers. Needs a Farol2 with the pre-check mode.
+
+1. Put the levers at zero and **Unpause**.
+2. **Start pre-check**. No mission may be active. The rudder can nudge towards the centre.
+3. Choose a rudder angle (±30°) or a propeller speed (±1000 RPM, both propellers or one), then **hold the button** with mouse, touch, Space or Enter. Letting go stops it: the propellers go to zero at 220 RPM per second, and the rudder stays where it is.
+4. Move a lever: **Who has control** must change to *Levers*. Put it back to zero and unpause to hand control back. After a takeover nothing moves until you press the button again, even if you kept holding it.
+
+The checks tick themselves from the sensors. The rudder direction, and which lever you moved, are yours to confirm.
+
+**End pre-check**, **Stop**, Escape, changing tab, closing or hiding Polar, or starting a mission all end it. If the connection drops, the propellers go to zero and the rudder motor stops on their own. From 660 RPM that takes about 4 s, so the levers remain the emergency stop.
 
 The last accepted waypoint is drawn as a cross in the vehicle's colour.
 

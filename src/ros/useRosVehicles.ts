@@ -18,6 +18,7 @@ import type { SimulationStatsSample } from './simulationStats';
 import { diveUnavailableReason, verticalServiceRequest } from '../vehicles/vehicleVertical';
 import type { VerticalCommand, VerticalCommandResult } from '../vehicles/vehicleVertical';
 import type { PauseCommandResult } from '../vehicles/vehiclePause';
+import type { PreCheckLink } from '../preChecks/usePreCheck';
 
 export function useRosVehicles(url: string, connectionAttempt: number, trailPointLimit: number) {
   const limitRef = useRef(trailPointLimit);
@@ -28,6 +29,19 @@ export function useRosVehicles(url: string, connectionAttempt: number, trailPoin
   const [simulationStats, setSimulationStats] = useState<SimulationStatsSample | null>(null);
   const [trailWarning, setTrailWarning] = useState<string | null>(null);
   const connectionRef = useRef<RosbridgeConnection | null>(null);
+  // One object for the lifetime of the page: panels use it in effects.
+  const [preCheckLink] = useState<PreCheckLink>(() => {
+    const connection = () => {
+      if (!connectionRef.current) throw new Error('ROS is disconnected; nothing was sent.');
+      return connectionRef.current;
+    };
+    return {
+      advertise: (topic, type) => connection().advertise(topic, type),
+      publish: (topic, type, msg) => connection().publish(topic, type, msg),
+      subscribe: (topic, type, onMessage) => connection().subscribe(topic, type, onMessage),
+      callService: async (service, type, args) => connection().callService(service, type, args),
+    };
+  });
   const lastMissionSentRef = useRef(0);
   const commandPendingRef = useRef(false);
   const commandGenerationRef = useRef(0);
@@ -389,7 +403,7 @@ export function useRosVehicles(url: string, connectionAttempt: number, trailPoin
     return removed;
   };
 
-  return { clearAll, requestVertical, verticalPending, stopVehicle, pauseVehicle, unpauseVehicle, uploadMission, waypoints, goHere, commandPending, commandNotice, dismissCommandNotice: () => setCommandNotice(null), vehicles, status, warning, now, simulationStats, trailWarning, trailPointLimit,
+  return { preCheckLink, clearAll, requestVertical, verticalPending, stopVehicle, pauseVehicle, unpauseVehicle, uploadMission, waypoints, goHere, commandPending, commandNotice, dismissCommandNotice: () => setCommandNotice(null), vehicles, status, warning, now, simulationStats, trailWarning, trailPointLimit,
     toggleTrail: (id: string) => controlsRef.current?.toggle(id),
     clearTrail: (id: string) => controlsRef.current?.clear(id) };
 }

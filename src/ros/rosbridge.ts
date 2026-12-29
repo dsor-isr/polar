@@ -84,7 +84,11 @@ export type RosbridgeConnection = {
   publishMission: (vehicleId: string, text: string) => void;
   publishStop: (vehicleId: string) => void;
   publishPause: (vehicleId: string) => void;
-  callService: (service: string, type: string, args: Record<string, number>) => Promise<unknown>;
+  callService: (service: string, type: string, args: Record<string, number | string>) => Promise<unknown>;
+  // For panels that need topics of their own. A subscription ends when the connection does.
+  advertise: (topic: string, type: string) => void;
+  publish: (topic: string, type: string, msg: object) => void;
+  subscribe: (topic: string, type: string, onMessage: (msg: unknown) => void) => () => void;
 };
 
 export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeConnection {
@@ -121,6 +125,7 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
   const verticalSubscriptions = new Map<string, string>();
   const cpfFleetSubscriptions = new Map<string, string>();
   const pauseSubscriptions = new Map<string, string>();
+  const panelSubscriptions = new Map<string, (msg: unknown) => void>();
   let simulationStatsSubscribed = false;
   let discoveringPause = false;
 
@@ -290,6 +295,8 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
           send({ op: 'subscribe', id: `nav:${topic}`, topic, type: NAVIGATION_TYPE, compression: 'none', throttle_rate: 100, queue_length: 1 });
         }
       } else if (message.op === 'publish' && typeof message.topic === 'string') {
+        const onPanelMessage = panelSubscriptions.get(message.topic);
+        if (onPanelMessage) { onPanelMessage(message.msg); return; }
         const verticalId = verticalSubscriptions.get(message.topic);
         if (verticalId) {
           const status = parseVerticalStatus(message.msg);
@@ -381,6 +388,7 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
       verticalSubscriptions.clear();
       cpfFleetSubscriptions.clear();
       pauseSubscriptions.clear();
+      panelSubscriptions.clear();
       simulationStatsSubscribed = false;
       publishers.clear();
       rejectServiceCalls();
@@ -389,8 +397,33 @@ export function connectRosbridge(url: string, callbacks: Callbacks): RosbridgeCo
     };
   };
 
+  const openSocket = () => {
+    if (stopped || !socket || socket.readyState !== WebSocket.OPEN) throw new Error('ROS is disconnected; nothing was sent.');
+    return socket;
+  };
+  const advertise = (topic: string, type: string) => {
+    if (publishers.has(topic)) return;
+    openSocket().send(JSON.stringify({ op: 'advertise', topic, type, latch: false, queue_size: 1 }));
+    publishers.add(topic);
+  };
+
   connect();
   return {
+    advertise,
+    publish: (topic, type, msg) => {
+      advertise(topic, type);
+      openSocket().send(JSON.stringify({ op: 'publish', topic, msg, latch: false }));
+    },
+    subscribe: (topic, type, onMessage) => {
+      const connection = openSocket();
+      panelSubscriptions.set(topic, onMessage);
+      connection.send(JSON.stringify({ op: 'subscribe', id: `panel:${topic}`, topic, type, compression: 'none' }));
+      return () => {
+        if (panelSubscriptions.get(topic) !== onMessage) return;
+        panelSubscriptions.delete(topic);
+        if (connection.readyState === WebSocket.OPEN) connection.send(JSON.stringify({ op: 'unsubscribe', id: `panel:${topic}`, topic }));
+      };
+    },
     publishStop: (vehicleId) => {
       if (stopped || !socket || socket.readyState !== WebSocket.OPEN) throw new Error('ROS is disconnected; idle request was not sent.');
       const topic = `/${vehicleId}/mission_status`;
